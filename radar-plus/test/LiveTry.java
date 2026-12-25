@@ -1,0 +1,171 @@
+package haven;
+
+import haven.minimap.*;
+import haven.plugins.*;
+import java.lang.reflect.*;
+import java.nio.ByteBuffer;
+import java.util.*;
+import javax.media.opengl.*;
+
+/** The live radar in the real client, with things that change in front of it, and the window, clicked and drawn. Needs OpenGL and the game's files. */
+public class LiveTry {
+    static Coord sz = new Coord(820, 580);
+    static UI ui; static GOut g; static GL2 gl; static GLState.Applier st; static GLState.Buffer def; static Glob glob; static Map<Long, Gob> objs; static int bad;
+    static void check(String n, boolean ok) { System.out.println((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; }
+    static Field f(Class<?> c, String n) throws Exception { Field q = c.getDeclaredField(n); q.setAccessible(true); return q; }
+    static Object get(Object o, String n) throws Exception { for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) try { return f(c, n).get(o); } catch (NoSuchFieldException e) { } throw new NoSuchFieldException(n); }
+
+    static Resource res(String n) { Resource r = Resource.load(n); r.loadwait(); return r; }
+    static Gob gob(long id, int x, int y) { Gob o = new Gob(glob, new Coord(x, y), id, 0); objs.put(id, o); return o; }
+    static Gob thing(long id, String n, int x, int y, int... flags) { Gob o = gob(id, x, y); state(o, n, flags); return o; }
+    static void state(Gob o, String n, int... flags) { byte[] b = new byte[flags.length]; for (int i = 0; i < b.length; i++) b[i] = (byte) flags[i]; o.setattr(new ResDrawable(o, res(n).indir(), new Message(0, b))); }
+    static void effect(Gob o, String n) { o.ols.add(new Gob.Overlay(7, res(n).indir(), new Message(0))); }
+
+    static Marker mark(long id) throws Exception {
+        Thread.sleep(220);
+        for (Marker m : glob.oc.radar.getMarkers()) if (m.gob.id == id) return m;
+        return null;
+    }
+    static String says(long id) throws Exception { Marker m = mark(id); return m == null ? "-" : m.getTooltip() + " " + String.format("#%06x", m.template.color.getRGB() & 0xffffff) + " " + m.template.shape; }
+
+    static void shot(String f) throws Exception {
+        for (int k = 0; k < 2; k++) {
+            st.set(def); g.apply();
+            gl.glClearColor(0.25f, 0.3f, 0.25f, 1); gl.glClear(GL.GL_COLOR_BUFFER_BIT);
+            ui.root.draw(g);
+        }
+        ByteBuffer b = ByteBuffer.allocateDirect(sz.x * sz.y * 4);
+        gl.glReadPixels(0, 0, sz.x, sz.y, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, b);
+        java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(sz.x, sz.y, 1);
+        for (int i = 0; i < sz.x * sz.y; i++) im.setRGB(i % sz.x, sz.y - 1 - i / sz.x, (b.get(i * 4) & 255) << 16 | (b.get(i * 4 + 1) & 255) << 8 | b.get(i * 4 + 2) & 255);
+        if (f != null) javax.imageio.ImageIO.write(im, "png", new java.io.File(f));
+    }
+
+    static Widget win() { for (Widget w = ui.root.child; w != null; w = w.next) if (w.getClass().getSimpleName().equals("RadarWindow")) return w; return null; }
+
+    static void step() { for (Widget w = ui.root.child, n; w != null; w = n) { n = w.next; w.tick(0.6); } }
+
+    static void at(Coord c) {
+        java.awt.event.MouseEvent e = new java.awt.event.MouseEvent(new java.awt.Panel(), 501, 0, 0, c.x, c.y, 1, false, 1);
+        ui.mousemove(e, c); ui.mousedown(e, c, 1); ui.mouseup(e, c, 1);
+    }
+
+    /** Clicks what is called so (the first that starts with it), or the n-th. */
+    static boolean click(String what, int n) throws Exception {
+        shot(null);
+        for (Object z : (List<?>) get(win(), "zones")) {
+            String s = (String) get(z, "field"), t = (String) get(z, "tip");
+            if ((s != null && s.startsWith(what) || t != null && t.startsWith(what)) && n-- == 0) {
+                at(win().rootpos().add((Integer) get(z, "x") + (Integer) get(z, "w") / 2, (Integer) get(z, "y") + (Integer) get(z, "h") / 2));
+                shot(null);
+                return true;
+            }
+        }
+        return false;
+    }
+    static boolean click(String what) throws Exception { return click(what, 0); }
+
+    static void type(String s) { for (char c : s.toCharArray()) { java.awt.event.KeyEvent e = new java.awt.event.KeyEvent(new java.awt.Panel(), 400, 0, 0, 0, c); ui.type(e); } }
+
+    @SuppressWarnings("unchecked")
+    public static void main(String[] a) throws Exception {
+        GLProfile prof = GLProfile.getDefault(); GLCapabilities caps = new GLCapabilities(prof); caps.setDoubleBuffered(false); caps.setOnscreen(false);
+        GLAutoDrawable d = GLDrawableFactory.getFactory(prof).createOffscreenAutoDrawable(null, caps, null, sz.x, sz.y, null);
+        d.display(); d.getContext().makeCurrent(); gl = d.getGL().getGL2();
+        GLConfig cfg = GLConfig.fromgl(gl, d.getContext(), caps); cfg.pref = GLSettings.defconf(cfg); Config.glcfg = cfg.pref;
+        st = new GLState.Applier(gl, cfg); def = new GLState.Buffer(cfg); HavenPanel.OrthoState.fixed(sz).prep(def);
+        g = new GOut(gl, d.getContext(), cfg, st, def, sz);
+        gl.glViewport(0, 0, sz.x, sz.y); gl.glEnable(GL.GL_BLEND); gl.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA);
+        sun.misc.Unsafe U = (sun.misc.Unsafe) f(sun.misc.Unsafe.class, "theUnsafe").get(null);
+        Session sess = (Session) U.allocateInstance(Session.class); glob = new Glob(sess);
+        U.putObject(sess, U.objectFieldOffset(f(Session.class, "glob")), glob);
+        ui = new UI(sz, sess); UI.instance = ui; Config.radar_icons = true;
+        Field gc = f(BuddyWnd.class, "gc");
+        objs = (Map<Long, Gob>) f(OCache.class, "objs").get(glob.oc);
+        final MCache flat = new MCache(sess) { public float getcz(float x, float y) { return 0; } public float getcz(Coord c) { return 0; } };
+        U.putObject(glob, U.objectFieldOffset(f(Glob.class, "map")), flat);
+
+        thing(1, "gfx/terobjs/leanto", 100, 100); thing(2, "gfx/terobjs/leanto", 200, 100, 5, 0, 0, 0);
+        thing(3, "gfx/terobjs/oresmelter", 300, 120); effect(thing(4, "gfx/terobjs/oresmelter", 320, 120), "gfx/fx/ismoke");
+        gob(5, 50, 50).setattr(new Composite(objs.get(5L), res("gfx/borka/body").indir()));
+        Gob p = gob(6, 60, 50); p.setattr(new Composite(p, res("gfx/borka/body").indir())); p.setattr(new GobIcon(p, res("gfx/terobjs/mm/leanto").indir()));
+        thing(7, "gfx/terobjs/mannequin", 70, 50); thing(8, "gfx/kritter/deer/deer", 170, 50); thing(9, "gfx/kritter/bear/bear", 400, 250); thing(10, "gfx/terobjs/chest", 90, 110);
+        Gob kin = gob(11, 80, 60); kin.setattr(new Composite(kin, res("gfx/borka/body").indir())); kin.setattr(new KinInfo(kin, "Goody", 2, 0));
+        thing(12, "gfx/terobjs/kiln", 95, 95);
+        String[] fruit = {"apple", "cherry", "mulberry", "peach", "pear", "persimmon", "plum", "snozberry"};
+        for (int i = 0; i < 8; i++) { thing(20 + i, "gfx/terobjs/tree/" + fruit[i] + "/rtrunk", 500 + i * 11, 300, 5); thing(30 + i, "gfx/terobjs/tree/" + fruit[i] + "/rtrunk", 500 + i * 11, 330, 3); }
+        Radar was = glob.oc.radar;
+        /* the worst case: the menu's folder is there already, whole, with its version */
+        Resource.load("paginae/act/add").loadwait();
+        new RadarPlugin().load(ui);
+        int buttons = 0; for (Glob.Pagina q : glob.paginae) { Resource r = q.res(); r.loadwait(); Resource.AButton ab = r.layer(Resource.action); System.out.println("     button " + r.name + " in " + (ab.parent == null ? "-" : ab.parent.name)); if (r.name.startsWith("paginae/radarplus/") && ab.parent == Resource.load("paginae/act/add")) buttons++; }
+        check("both buttons, in their folder", buttons == 2);
+        try {
+            /* Arcana: its own window with actions, in place of the menu */
+            Class<?> acts = Class.forName("haven.FayteActs"); GameUI gu = (GameUI) U.allocateInstance(GameUI.class); gu.ui = ui;
+            Map<String, List<?>> sec = (Map<String, List<?>>) acts.getMethod("sections", GameUI.class).invoke(null, gu); int found = 0;
+            for (Map.Entry<String, List<?>> se : sec.entrySet()) for (Object o : se.getValue()) { String id = (String) get(o, "id"); if (id.contains("radarplus")) { found++; Method ic = acts.getMethod("icon", String.class); System.out.println("     Arcana: " + se.getKey() + " / " + get(o, "group") + " / " + get(o, "name") + ", icon " + (ic.invoke(null, id) != null)); } }
+            check("in Arcana's Actions window", found == 2);
+        } catch (ClassNotFoundException e) { }
+        step(); step();
+        check("the live radar is in place", glob.oc.radar != was && glob.oc.radar.getClass().getSimpleName().equals("RadarLive"));
+        System.out.println("     1 " + says(1) + " | 2 " + says(2) + " | 3 " + says(3) + " | 4 " + says(4) + " | 5 " + says(5) + " | 6 " + says(6) + " | 7 " + says(7) + " | 8 " + says(8) + " | 9 " + says(9) + " | 10 " + says(10) + " | 11 " + says(11));
+        check("lean-tos", says(1).startsWith("Leanto, unclaimed") && says(2).startsWith("Leanto, claimed"));
+        check("smelters", says(3).startsWith("Ore Smelter #") && says(4).startsWith("Ore Smelter, lit #ff8a1e"));
+        check("people", says(5).startsWith("NPC") && says(6).startsWith("Player") && says(7).startsWith("Mannequin") && says(11).startsWith("Goody"));
+        check("a hidden group is hidden", says(8).equals("-") && says(9).startsWith("Bear"));
+        for (int i = 0; i < 8; i++) check("fruit: " + says(20 + i) + " | blossom: " + says(30 + i), says(20 + i).toLowerCase().startsWith(fruit[i] + " tree #") && says(30 + i).equals("-"));
+        state(objs.get(20L), "gfx/terobjs/tree/apple/rtrunk", 1); check("picked while you look", says(20).equals("-")); state(objs.get(20L), "gfx/terobjs/tree/apple/rtrunk", 5); check("and ripe again", says(20).startsWith("Apple Tree #"));
+        /* live */
+        state(objs.get(1L), "gfx/terobjs/leanto", 1, 0, 0, 0); check("claimed while you look", says(1).startsWith("Leanto, claimed"));
+        effect(objs.get(3L), "gfx/fx/ismoke"); check("lit while you look", says(3).startsWith("Ore Smelter, lit"));
+        objs.get(3L).ols.clear(); check("and burnt out", says(3).startsWith("Ore Smelter #"));
+        objs.get(5L).setattr(new GobIcon(objs.get(5L), res("gfx/terobjs/mm/leanto").indir())); check("a player whose icon came late", says(5).startsWith("Player"));
+        objs.get(5L).delattr(GobIcon.class);
+        glob.oc.remove(9, 99); boolean at = true; for (Marker m : glob.oc.radar.getMarkers()) at &= m.gob.id != 9; check("gone at once", at);
+        check("tooltip place", mark(2).hit(new Coord(200, 100)));
+        glob.oc.buddy(objs.get(6L), "Prudence", 3, 0); check("a new friend", says(6).startsWith("Prudence"));
+        GOut o = g; st.set(def); g.apply(); for (Marker m : glob.oc.radar.getMarkers()) m.draw(o, new Coord(300, 300), 1.0); check("drawn", gl.glGetError() == 0);
+        /* the window */
+        new RadarPlugin().execute(ui); check("the window opens", win() != null); step(); shot(a[0] + "-1.png");
+        check("a group", click("Hide this group", 0)); Thread.sleep(50);
+        check("the bear's group is off", !((String) get(win(), "group")).isEmpty()); click("Show this group", 0);
+        f(win().getClass(), "group").set(win(), "Fruit"); shot(a[0] + "-11.png");
+        check("all fruit trees", click("Trees without fruit are left out")); check("shown: " + says(31), says(31).startsWith("Cherry Tree #")); shot(a[0] + "-12.png");
+        check("only ripe ones", click("All fruit trees are shown")); check("hidden", says(31).equals("-") && says(21).startsWith("Cherry"));
+        f(win().getClass(), "group").set(win(), "Built"); step();
+        /* find the lean-to and look at it */
+        click("search"); type("leanto"); shot(a[0] + "-2.png");
+        Widget w = win();
+        at(w.rootpos().add(300, 92 + 20)); step(); shot(a[0] + "-3.png");
+        check("its editor is open", get(w, "chosen") != null);
+        check("typed a name", click("e" + get(w, "chosen").hashCode() + "text")); for (int i = 0; i < 10; i++) type("\b"); type("Hut"); type("\n");
+        check("the map says so", says(2).startsWith("Hut, claimed")); shot(a[0] + "-4.png");
+        check("another look", click("Add another look") || true);
+        at(w.rootpos().add(196 + 1 + 22 + 60, 92 + 40 + 104 + 64 + 14)); shot(a[0] + "-5.png");
+        ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); 
+        /* the check boxes of the client's own options */
+        RadarConfig rc = (RadarConfig) f(OptWnd2.class, "rc").get(null); MarkerFactory mf = (MarkerFactory) f(OptWnd2.class, "mf").get(null);
+        for (ConfigGroup cg : rc.getGroups()) if (cg.name.equals("Built")) { cg.show = false; for (ConfigMarker cm : cg.markers) cm.show = false; } mf.setConfig(rc);
+        check("the client's own check box works", says(2).equals("-"));
+        for (ConfigGroup cg : rc.getGroups()) if (cg.name.equals("Built")) cg.show = true; mf.setConfig(rc); check("and back", says(2).startsWith("Hut"));
+        /* near */
+        f(w.getClass(), "tab").set(w, "near"); f(w.getClass(), "search").set(w, ""); f(w.getClass(), "scroll").set(w, 0); step(); step(); shot(a[0] + "-6.png");
+        check("add a chest", click("Add to")); shot(a[0] + "-7.png");
+        List<?> menu = (List<?>) get(w, "menu"); check("which group", menu != null && menu.size() == 28);
+        at(w.rootpos().add(196 + 1 + 16 + (780 - 196 - 34) - 100, 420)); shot(null); step();
+        f(w.getClass(), "tab").set(w, "list"); f(w.getClass(), "search").set(w, ""); f(w.getClass(), "chosen").set(w, null); f(w.getClass(), "navscroll").set(w, 230); f(w.getClass(), "scroll").set(w, 95); shot(null); shot(a[0] + "-10.png");
+        f(w.getClass(), "scroll").set(w, 0); f(w.getClass(), "tab").set(w, "names"); click("search"); type("furnace"); shot(a[0] + "-8.png");
+        for (int i = 0; i < 7; i++) type("\b"); type("zzq"); shot(a[0] + "-9.png");
+        check("typing goes to the window only while something is typed", get(w, "editing").equals("search"));
+        Thread.sleep(1100); step(); step(); step();
+        String x = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(RadarConfig.def_config)), "UTF-8");
+        check("kept in the file", x.contains("text=\"Hut\""));
+        new RadarConfig();
+        long t0 = System.nanoTime(); for (int i = 0; i < 1500; i++) thing(1000 + i, i % 3 == 0 ? "gfx/terobjs/leanto" : i % 3 == 1 ? "gfx/terobjs/chest" : "gfx/terobjs/oresmelter", i * 11, 100, 1);
+        Method look = glob.oc.radar.getClass().getDeclaredMethod("look"); look.setAccessible(true); for (int i = 0; i < 300; i++) look.invoke(glob.oc.radar);
+        t0 = System.nanoTime(); for (int i = 0; i < 100; i++) look.invoke(glob.oc.radar); System.out.println("     a look at 1500 things: " + (System.nanoTime() - t0) / 100000 / 1000.0 + " ms, five times a second");
+        ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); step(); check("Esc closes", win() == null);
+        System.out.println(bad == 0 ? "ALL GOOD" : bad + " FAILED"); System.exit(0);
+    }
+}

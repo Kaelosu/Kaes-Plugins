@@ -1,0 +1,6 @@
+# what the build scripts make; the jars to share are in downloads/
+build/
+stage/
+*.class
+*.jar
+!downloads/*.jar

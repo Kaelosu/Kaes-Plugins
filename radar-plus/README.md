@@ -1,0 +1,45 @@
+# Radar Plus
+
+A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.2.2 ([changes](CHANGELOG.md)).
+
+![Editing a lean-to in the Radar window](pictures/edit.png)
+
+## Features
+
+- **Shows what state things are in.** Lean-tos show as claimed or unclaimed, smelters, kilns and other fires as lit or unlit. Players, NPCs and mannequins each get their own marker.
+- **Fruit trees only when they have fruit.** One switch in the "Fruit" group hides every fruit tree with nothing on it.
+- **Edit your radar in the game.** Search the list, turn things or whole groups on and off, and change names, colors and shapes. No more editing `radar.xml` by hand.
+- **Different looks for each state.** Give one thing its own name, color and shape for each state, or hide it in that state.
+- **Add things three ways.** Alt+click an object in the world, use "Point at something" and click it (Shift+click for several), or pick from what is near you or by name.
+- **Keeps your list.** Your `radar.xml` is used as it is. A backup is saved the first time.
+
+![The switch for fruit trees](pictures/fruit.png)
+
+![Pointing at something in the world](pictures/point.png)
+
+## Install
+
+1. Close Salem completely.
+2. Put `radarplus.jar` in `C:\Users\<your name>\Salem\Plugins`. Create the folder if it isn't there.
+3. Start Salem.
+
+## Where to find it
+
+- **Custom Salem:** in the action menu at the bottom right, under **Xtended** (X).
+- **Arcana:** open **Actions** (Alt+A), then **Unsorted**. You can drag the buttons onto an action bar.
+
+## Good to know
+
+- Alt+click normally points an object out in chat. With this plugin it adds the object to your radar instead. To switch that back, open the Radar window, go to "Near you" and turn off the Alt+click switch.
+- To remove the plugin, close Salem and delete the jar. To get your old list back too, delete `radar.xml` in the `Salem` folder and rename `radar.xml.before-radarplus` to `radar.xml`.
+- If something goes wrong, `radarplus.log` in the `Salem` folder usually says why.
+
+## Build it yourself
+
+You need a JDK, version 9 or newer, and the jar of your client:
+
+    ./build.sh path/to/tsalem.jar
+
+This makes `radarplus.jar`. If the compiler says that JOGL classes are missing, name those jars too: `GL=jogl-all.jar:gluegen-rt.jar ./build.sh path/to/tsalem.jar`.
+
+The code is in `src/haven/plugins`. It starts in `RadarPlugin`; `RadarFacts` decides what state a thing is in, `RadarBook` holds the list, and `RadarWindow` is the window. The programs in `test` run it inside the real client and need the game's files; `PointTry` also needs a test scene that isn't in this repository.
