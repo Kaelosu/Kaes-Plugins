@@ -4,7 +4,7 @@ Plugins for [Salem](http://salemthegame.com), for clients built on [Custom Salem
 
 | Plugin | What it does | Download |
 | --- | --- | --- |
-| [Radar Plus](radar-plus) | Shows claimed lean-tos, lit smelters, NPCs and ripe fruit trees apart on the minimap, and lets you edit your radar list in the game | [radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar) |
+| [Radar Plus](radar-plus) | Shows claimed lean-tos, lit smelters, NPCs and ripe fruit trees apart on the minimap, and lets you edit your radar in the game: icons, sizes, borders and sounds | [radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar) |
 
 ## Install a plugin
 

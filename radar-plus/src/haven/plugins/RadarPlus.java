@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Puts the live radar in the client's place, keeps radar.xml, and writes down what states there are. */
 final class RadarPlus extends Widget {
-    static final String VERSION = "1.2.2";
+    static final String VERSION = "1.3";
     private static final long MOST = 4000000;
 
     RadarBook book;
@@ -111,6 +111,8 @@ final class RadarPlus extends Widget {
                 }
                 point.settle();
             }
+            /* sounds are for when the map isn't on the screen too */
+            live.getMarkers();
             if (++turns % 4 == 0 && book.fresh()) {
                 log("LIST\tchanged outside, read again");
                 live.tell();
@@ -283,7 +285,11 @@ final class RadarPlus extends Widget {
         }
         long me = me();
         for (Gob o : all) {
-            String res = Seen.name(o);
+            String res = Seen.name(o), pic = RadarPics.of(o);
+            if (res != null && pic != null && noted.add(res.startsWith("gfx/borka/") ? pic : RadarWindow.whole(res) + "\t" + pic)) {
+                RadarPics.saw(pic);
+                log("PICTURE\t" + RadarWindow.whole(res) + "\t" + pic);
+            }
             if (res == null || res.startsWith("gfx/terobjs/items/") || res.startsWith("gfx/terobjs/herbs/"))
                 continue;
             RadarFacts x = Seen.look(o, res, me);

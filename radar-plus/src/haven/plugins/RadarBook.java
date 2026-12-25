@@ -16,6 +16,15 @@ import java.util.regex.PatternSyntaxException;
 final class RadarBook {
     static final String[] SHAPES = {"circle", "square", "diamond", "up", "down", "pentagon"};
 
+    /**
+     * What else a look has: size, border, frame, icon (a picture of the game), dot, sound. A state's own counts first,
+     * then the thing's, then its group's. The client takes no notice of these.
+     */
+    static String of(State s, Entry e, String k) {
+        String v = s == null ? null : s.n.get(k);
+        return v != null ? v : e.n.get(k) != null ? e.n.get(k) : e.g.n.get(k);
+    }
+
     static final class State {
         final RadarXml.Node n;
         final Entry of;

@@ -1,5 +1,13 @@
 # Changes in Radar Plus
 
+## 1.3
+- Sizes: smallest to largest, for everything, a group, a thing or one of its looks.
+- Border colors, for shapes and for pictures. Pictures can also sit in a circle, square or diamond.
+- Any of the game's pictures can be the icon of anything.
+- Sounds when something comes into view or changes.
+- The small dot on a picture can be switched on or off, and has the look's shape.
+- A Settings page: size of everything, loudness of sounds, Alt+click.
+
 ## 1.2.2
 - The buttons show up in Arcana's Actions window.
 

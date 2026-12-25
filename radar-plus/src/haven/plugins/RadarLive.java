@@ -9,10 +9,6 @@ import haven.minimap.Radar;
 import haven.minimap.RadarConfig;
 
 import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.Ellipse2D;
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -33,11 +29,13 @@ final class RadarLive extends Radar {
         final String label, looks;
         /** A state that has a colour of its own shows it on the game's picture too. */
         final Color badge;
+        final Style style;
 
-        Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, String looks) {
+        Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, Style style, String looks) {
             super(res, g, t);
             this.label = label;
             this.badge = badge;
+            this.style = style;
             this.looks = looks;
         }
 
@@ -51,22 +49,35 @@ final class RadarLive extends Radar {
             if (p == null)
                 return;
             Coord at = new Coord((int) p.x, (int) p.y).div(MCache.tilesz).add(c);
-            if (template.showicon && Config.radar_icons) {
+            Style s = style;
+            /* a picture that was chosen is there whatever the client's own option for icons says */
+            if (template.showicon && (Config.radar_icons || s.icon != null))
                 try {
-                    GobIcon icon = gob.getattr(GobIcon.class);
-                    Tex tex = icon == null ? null : icon.tex();
+                    Tex tex = null;
+                    if (s.icon != null)
+                        tex = RadarPics.picture(s.icon, s.border, s.frame, s.times);
+                    if (tex == null && s.icon != null)
+                        RadarPics.missing(s.icon);
+                    if (tex == null && Config.radar_icons) {
+                        GobIcon icon = gob.getattr(GobIcon.class);
+                        String own = icon == null || s.plain() ? null : RadarPics.of(gob);
+                        tex = icon == null ? null : own == null ? icon.tex() : RadarPics.picture(own, s.border, s.frame, s.times);
+                    }
                     if (tex != null) {
                         g.image(tex, at.sub(tex.sz().div(2)));
                         if (badge != null) {
-                            Tex b = dot();
-                            g.chcolor(badge);
-                            g.image(b, at.add(tex.sz().x / 2 - 7, tex.sz().y / 2 - 7));
-                            g.chcolor();
+                            Tex b = RadarPics.shape(s.shape, badge, null, 0.75 * Math.max(0.8, s.times));
+                            int off = (int) Math.round(8 * s.times);
+                            g.image(b, at.add(off, off).sub(b.sz().div(2)));
                         }
                         return;
                     }
                 } catch (Loading l) {
                 }
+            if (!s.plain()) {
+                Tex tex = RadarPics.shape(s.shape, template.color, s.border, s.times);
+                g.image(tex, at.sub(tex.sz().div(2)));
+                return;
             }
             g.chcolor(template.color);
             Tex tex = template.shape.tex;
@@ -75,21 +86,28 @@ final class RadarLive extends Radar {
         }
     }
 
-    private static Tex dot;
+    /** What is this plugin's own of a look. */
+    static final class Style {
+        final double times;
+        final Color border;
+        final String frame, icon, shape;
 
-    static Tex dot() {
-        if (dot == null) {
-            BufferedImage b = TexI.mkbuf(new Coord(9, 9));
-            Graphics2D g = b.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(Color.BLACK);
-            g.fill(new Ellipse2D.Double(0, 0, 9, 9));
-            g.setColor(Color.WHITE);
-            g.fill(new Ellipse2D.Double(1.4, 1.4, 6.2, 6.2));
-            g.dispose();
-            dot = new TexI(b);
+        Style(String size, Color border, String frame, String icon, String shape) {
+            times = RadarPics.times(size == null ? RadarPlus.setting("size", "normal") : size);
+            this.border = border;
+            this.frame = frame == null ? "outline" : frame;
+            this.icon = icon;
+            this.shape = shape;
         }
-        return dot;
+
+        static Style of(RadarBook.State s, RadarBook.Entry e, String shape) {
+            return new Style(RadarBook.of(s, e, "size"), RadarBook.color(RadarBook.of(s, e, "border")), RadarBook.of(s, e, "frame"), RadarBook.of(s, e, "icon"), shape);
+        }
+
+        /** As the client draws it. */
+        boolean plain() { return times == 1 && border == null && frame.equals("outline"); }
+
+        public String toString() { return times + "," + (border == null ? "" : border.getRGB()) + "," + frame + "," + icon + "," + shape; }
     }
 
     /** The check boxes of the client's own options work on this list then, and are kept. */
@@ -112,6 +130,8 @@ final class RadarLive extends Radar {
     private Marker[] now = new Marker[0];
     private final Set<Long> gone = new HashSet<Long>();
     private final Map<String, Object> found = new HashMap<String, Object>();
+    private final Map<Object, Style> styles = new HashMap<Object, Style>();
+    private static final Object OTHER = new Object();
     private int turn = -1;
     private long last;
     /** For the log. */
@@ -197,6 +217,14 @@ final class RadarLive extends Radar {
         return now;
     }
 
+    private Style style(RadarBook.State s, RadarBook.Entry e, String shape) {
+        Object k = s != null ? s : e != null ? e : OTHER;
+        Style r = styles.get(k);
+        if (r == null)
+            styles.put(k, r = e == null ? new Style(null, null, null, null, shape) : Style.of(s, e, shape));
+        return r;
+    }
+
     private static final Object NONE = new Object();
 
     private void look() {
@@ -204,6 +232,7 @@ final class RadarLive extends Radar {
         if (turn != book.turn) {
             turn = book.turn;
             found.clear();
+            styles.clear();
         }
         List<Gob> all = new ArrayList<Gob>();
         synchronized (glob.oc) {
@@ -214,7 +243,7 @@ final class RadarLive extends Radar {
         }
         Map<Long, Mark> next = new HashMap<Long, Mark>();
         List<Marker> show = new ArrayList<Marker>();
-        long me = plus.me();
+        long me = plus.me(), n = System.currentTimeMillis();
         for (Gob g : all) {
             String res = Seen.name(g);
             if (res == null)
@@ -229,7 +258,7 @@ final class RadarLive extends Radar {
                 /* what the game itself has a picture for is shown, as before */
                 if (!Config.radar_icons || g.getattr(GobIcon.class) == null)
                     continue;
-                m = mark(was, res, g, true, Color.WHITE, "circle", 0, true, RadarFacts.last(res), null);
+                m = mark(was, res, g, true, Color.WHITE, "circle", 0, true, RadarFacts.last(res), null, style(null, null, "circle"));
             } else {
                 RadarFacts x = e.states.isEmpty() && !person ? null : Seen.look(g, res, me);
                 RadarBook.State s = null;
@@ -241,7 +270,8 @@ final class RadarLive extends Radar {
                         }
                 Color c = s == null ? e.color() : s.color();
                 String t = s == null ? RadarBook.or(e.text(), res) : s.text().isEmpty() ? res : s.text();
-                Color badge = s != null && !s.color().equals(e.color()) ? s.color() : null;
+                String dot = RadarBook.of(s, e, "dot");
+                Color badge = dot == null && s != null && !s.color().equals(e.color()) ? s.color() : null;
                 KinInfo k = g.getattr(KinInfo.class);
                 if (k != null && k.name != null && !k.name.isEmpty()) {
                     /* a look for all players leaves those on the kin list their name and colour */
@@ -252,7 +282,12 @@ final class RadarLive extends Radar {
                     if (any || s.n.get("color") == null)
                         c = k.group >= 0 && k.group < BuddyWnd.gc.length ? BuddyWnd.gc[k.group] : c;
                 }
-                m = mark(was, res, g, s == null ? e.show() : s.show(), c, s == null ? e.shape() : s.shape(), g.id == me ? -100 : e.order(), e.icon(), t, badge);
+                if ("true".equals(dot))
+                    badge = c;
+                String shape = s == null ? e.shape() : s.shape();
+                m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : e.order(), e.icon(), t, badge, style(s, e, shape));
+                if (g.id != me)
+                    hear(g.id, m, s, e, n);
             }
             next.put(g.id, m);
             if (m.template.visible)
@@ -264,14 +299,59 @@ final class RadarLive extends Radar {
         Arrays.sort(a);
         marks = next;
         now = a;
+        if (heard.size() > 5000)
+            for (java.util.Iterator<Heard> i = heard.values().iterator(); i.hasNext();)
+                if (n - i.next().last > AWAY)
+                    i.remove();
+    }
+
+    /* ---- sounds ---- */
+
+    /** Something that was out of sight for this long is new again. */
+    private static final long AWAY = 120000;
+
+    private static final class Heard {
+        long last;
+        String state;
+    }
+
+    private final Map<Long, Heard> heard = new HashMap<Long, Heard>();
+    /** A field of daisies rings once. */
+    private final Map<String, Long> rang = new HashMap<String, Long>();
+    int rings;
+
+    /** When it comes on the map, and when it turns into something that has a sound of its own. */
+    private void hear(long id, Mark m, RadarBook.State s, RadarBook.Entry e, long n) {
+        Heard h = heard.get(id);
+        if (!m.template.visible) {
+            if (h != null)
+                h.last = 0;
+            return;
+        }
+        String snd = RadarBook.of(s, e, "sound");
+        boolean fresh = h == null || n - h.last > AWAY, turned = !fresh && s != null && !s.when().equals(h.state) && s.n.get("sound") != null;
+        if (h == null)
+            heard.put(id, h = new Heard());
+        h.last = n;
+        h.state = s == null ? null : s.when();
+        if (snd == null || snd.equals("none") || !fresh && !turned)
+            return;
+        String k = e.match + "/" + (s == null ? "" : s.when());
+        Long t = rang.get(k);
+        if (t != null && n - t < 4000)
+            return;
+        rang.put(k, n);
+        rings++;
+        RadarSound.play(snd);
+        plus.log("RING\t" + m.name + "\t" + snd);
     }
 
     private static boolean blink() { return Config.blink; }
 
-    private static Mark mark(Mark was, String res, Gob g, boolean show, Color c, String shape, int order, boolean icon, String text, Color badge) {
-        String looks = show + "/" + c.getRGB() + "/" + shape + "/" + order + "/" + icon + "/" + text + "/" + (badge == null ? 0 : badge.getRGB());
+    private static Mark mark(Mark was, String res, Gob g, boolean show, Color c, String shape, int order, boolean icon, String text, Color badge, Style style) {
+        String looks = show + "/" + c.getRGB() + "/" + shape + "/" + order + "/" + icon + "/" + text + "/" + (badge == null ? 0 : badge.getRGB()) + "/" + style;
         if (was != null && was.gob == g && was.looks.equals(looks))
             return was;
-        return new Mark(res, g, new MarkerTemplate(c, show, text, true, Marker.Shape.get(shape), order, icon), text, badge, looks);
+        return new Mark(res, g, new MarkerTemplate(c, show, text, true, Marker.Shape.get(shape), order, icon), text, badge, style, looks);
     }
 }

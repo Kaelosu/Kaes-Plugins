@@ -65,6 +65,50 @@ public class LiveTry {
     }
     static boolean click(String what) throws Exception { return click(what, 0); }
 
+    /** Sizes, borders, pictures, dots and sounds: set in the file, looked at on the map, and the window's pages for them. */
+    static void styles(String out) throws Exception {
+        objs.clear(); Class<?> plusc = Class.forName("haven.plugins.RadarPlus"); Method of = plusc.getDeclaredMethod("of", UI.class); of.setAccessible(true); Object plus = of.invoke(null, ui), book = get(plus, "book");
+        Object rl = glob.oc.radar;
+        thing(201, "gfx/terobjs/leanto", 440, 330).setattr(new GobIcon(objs.get(201L), res("gfx/terobjs/mm/leanto").indir()));
+        thing(202, "gfx/terobjs/leanto", 880, 330, 5).setattr(new GobIcon(objs.get(202L), res("gfx/terobjs/mm/leanto").indir()));
+        thing(203, "gfx/terobjs/items/crowfeather", 1320, 330); thing(204, "gfx/terobjs/kiln", 1760, 330); thing(205, "gfx/terobjs/chest", 2200, 330);
+        String x = "<radarConfig radarplus=\"3\">\n<group name=\"T\" show=\"true\" shape=\"diamond\" color=\"#ffd23f\">\n<marker match=\"gfx/terobjs/leanto\" text=\"Leanto\" color=\"#d7fffe\"@L@>\n<state when=\"claimed\" color=\"#ff5a52\"/>\n<state when=\"unclaimed\" color=\"#7bd84f\"@U@/>\n</marker>\n<marker match=\"gfx/terobjs/items/crowfeather\" text=\"Crow Feather\"@F@/>\n<marker match=\"gfx/terobjs/kiln\" text=\"Kiln\"@K@>\n<state when=\"lit\" color=\"#ff8a1e\"@S@/></marker>\n<marker match=\"gfx/terobjs/chest\" text=\"Chest\" shape=\"square\"@C@/>\n</group></radarConfig>";
+        String[][] v = {{"", "", "", "", "", ""},
+            {" size=\"small\"", " dot=\"false\"", " icon=\"gfx/invobjs/crow\"", " border=\"#ffffff\"", " border=\"#2dd4bf\" size=\"small\"", ""},
+            {" size=\"large\" border=\"#ffffff\"", "", " icon=\"gfx/invobjs/crow\" border=\"#ffffff\"", " size=\"large\"", " size=\"largest\" border=\"#ff6fcf\"", " border=\"#ffffff\""},
+            {" frame=\"circle\" border=\"#ffd23f\"", " dot=\"false\"", " icon=\"gfx/invobjs/crow\" border=\"#ffffff\" frame=\"circle\" dot=\"true\"", " size=\"smallest\"", " icon=\"gfx/invobjs/crowfeather\" size=\"large\"", ""},
+            {" size=\"largest\" frame=\"square\"", "", " icon=\"gfx/invobjs/crow\" frame=\"diamond\" border=\"#4aa8ff\"", " size=\"largest\"", " icon=\"gfx/invobjs/nosuchthing\"", ""}};
+        java.awt.image.BufferedImage all = new java.awt.image.BufferedImage(260 * 4, 60 * 4 * v.length, 1);
+        Method restore = book.getClass().getDeclaredMethod("restore", String.class); restore.setAccessible(true);
+        for (int i = 0; i < v.length; i++) {
+            restore.invoke(book, x.replace("@L@", v[i][0]).replace("@U@", v[i][1]).replace("@F@", v[i][2]).replace("@K@", v[i][3]).replace("@C@", v[i][4]).replace("@S@", v[i][5]));
+            if (i == 2) effect(objs.get(204L), "gfx/fx/ismoke");
+            for (int k = 0; k < 12; k++) { st.set(def); g.apply(); gl.glClearColor(0.36f, 0.42f, 0.25f, 1); gl.glClear(GL.GL_COLOR_BUFFER_BIT); for (Marker m : glob.oc.radar.getMarkers()) m.draw(g, new Coord(0, 0), 1); Thread.sleep(40); }
+            g.apply(); ByteBuffer b = ByteBuffer.allocateDirect(sz.x * sz.y * 4); gl.glReadPixels(0, 0, sz.x, sz.y, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, b);
+            for (int py = 0; py < 240; py++) for (int px = 0; px < 1040; px++) { int sx = px / 4, sy = sz.y - 1 - py / 4, p = (sy * sz.x + sx) * 4; all.setRGB(px, py + i * 240, (b.get(p) & 255) << 16 | (b.get(p + 1) & 255) << 8 | b.get(p + 2) & 255); }
+        }
+        javax.imageio.ImageIO.write(all, "png", new java.io.File(out + "-marks.png")); check("no trouble with OpenGL", gl.glGetError() == 0);
+        /* sounds */
+        restore.invoke(book, x.replace("@K@", " sound=\"Ping\"").replace("@S@", " sound=\"Bell\"").replace("@C@", " sound=\"Knock\"").replaceAll("@.@", ""));
+        Field rings = f(rl.getClass(), "rings"); Thread.sleep(250); glob.oc.radar.getMarkers(); check("what was there already is quiet, " + rings.getInt(rl), rings.getInt(rl) == 0);
+        thing(206, "gfx/terobjs/chest", 100, 300); thing(207, "gfx/terobjs/chest", 110, 300); Thread.sleep(250); glob.oc.radar.getMarkers(); check("two new chests ring once", rings.getInt(rl) == 1);
+        objs.get(204L).ols.clear(); Thread.sleep(250); glob.oc.radar.getMarkers(); check("going out is quiet", rings.getInt(rl) == 1);
+        effect(objs.get(204L), "gfx/fx/ismoke"); Thread.sleep(250); glob.oc.radar.getMarkers(); check("lit rings", rings.getInt(rl) == 2);
+        objs.remove(206L); Thread.sleep(250); glob.oc.radar.getMarkers(); thing(206, "gfx/terobjs/chest", 100, 300); Thread.sleep(250); glob.oc.radar.getMarkers(); check("back at once is quiet", rings.getInt(rl) == 2);
+        /* the window */
+        restore.invoke(book, x.replace("@L@", " size=\"large\"").replace("@U@", " dot=\"false\"").replace("@F@", " icon=\"gfx/invobjs/crow\" border=\"#ffffff\"").replaceAll("@.@", ""));
+        Widget w = win(); f(w.getClass(), "tab").set(w, "list"); f(w.getClass(), "group").set(w, "T"); f(w.getClass(), "search").set(w, ""); f(w.getClass(), "scroll").set(w, 0); f(w.getClass(), "chosen").set(w, null); shot(null);
+        Object e0 = ((List<?>) get(((List<?>) get(book, "groups")).get(0), "entries")).get(0), node = get(e0, "n"); f(w.getClass(), "chosen").set(w, node); step(); shot(null);
+        check("more of a look", click("Size, border, picture", 1)); shot(out + "-20.png");
+        check("the dot's switch", click("On: the shape")); check("in the file", book.toString().contains("dot=\"true\""));
+        check("choose a picture", click("picture" + node.hashCode())); for (int i = 0; i < 6; i++) { Thread.sleep(150); shot(null); } shot(out + "-21.png");
+        click("search"); type("crow"); for (int i = 0; i < 4; i++) { Thread.sleep(150); shot(null); } shot(out + "-22.png");
+        check("pick one", click("Crowfeather")); check("it is kept", book.toString().contains("icon=\"gfx/invobjs/crowfeather\"") && get(w, "tab").equals("list"));
+        shot(out + "-23.png"); check("settings", click("Settings")); shot(out + "-24.png");
+        check("a border colour", click("Settings") && click("Border colour")); shot(out + "-25.png"); ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27));
+        System.out.println(book.toString());
+    }
+
     static void type(String s) { for (char c : s.toCharArray()) { java.awt.event.KeyEvent e = new java.awt.event.KeyEvent(new java.awt.Panel(), 400, 0, 0, 0, c); ui.type(e); } }
 
     @SuppressWarnings("unchecked")
@@ -165,6 +209,7 @@ public class LiveTry {
         long t0 = System.nanoTime(); for (int i = 0; i < 1500; i++) thing(1000 + i, i % 3 == 0 ? "gfx/terobjs/leanto" : i % 3 == 1 ? "gfx/terobjs/chest" : "gfx/terobjs/oresmelter", i * 11, 100, 1);
         Method look = glob.oc.radar.getClass().getDeclaredMethod("look"); look.setAccessible(true); for (int i = 0; i < 300; i++) look.invoke(glob.oc.radar);
         t0 = System.nanoTime(); for (int i = 0; i < 100; i++) look.invoke(glob.oc.radar); System.out.println("     a look at 1500 things: " + (System.nanoTime() - t0) / 100000 / 1000.0 + " ms, five times a second");
+        styles(a[0]);
         ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); step(); check("Esc closes", win() == null);
         System.out.println(bad == 0 ? "ALL GOOD" : bad + " FAILED"); System.exit(0);
     }

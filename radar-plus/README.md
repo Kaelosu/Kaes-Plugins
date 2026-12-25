@@ -1,6 +1,6 @@
 # Radar Plus
 
-A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.2.2 ([changes](CHANGELOG.md)).
+A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.3 ([changes](CHANGELOG.md)).
 
 ![Editing a lean-to in the Radar window](pictures/edit.png)
 
@@ -10,12 +10,16 @@ A better minimap radar for Custom Salem. **[Download radarplus.jar](https://gith
 - **Fruit trees only when they have fruit.** One switch in the "Fruit" group hides every fruit tree with nothing on it.
 - **Edit your radar in the game.** Search the list, turn things or whole groups on and off, and change names, colors and shapes. No more editing `radar.xml` by hand.
 - **Different looks for each state.** Give one thing its own name, color and shape for each state, or hide it in that state.
+- **Make it yours.** Every group, thing and look can have its own size, border color and sound. Use any of the game's pictures as an icon, with a border around it or in a circle, square or diamond, with or without the small colored dot.
+- **Sounds.** Give something a sound and it rings when one comes into view, or when it changes, such as a smelter going out.
 - **Add things three ways.** Alt+click an object in the world, use "Point at something" and click it (Shift+click for several), or pick from what is near you or by name.
 - **Keeps your list.** Your `radar.xml` is used as it is. A backup is saved the first time.
 
 ![The switch for fruit trees](pictures/fruit.png)
 
 ![Pointing at something in the world](pictures/point.png)
+
+![Choosing a picture](pictures/pictures.png)
 
 ## Install
 
@@ -30,7 +34,7 @@ A better minimap radar for Custom Salem. **[Download radarplus.jar](https://gith
 
 ## Good to know
 
-- Alt+click normally points an object out in chat. With this plugin it adds the object to your radar instead. To switch that back, open the Radar window, go to "Near you" and turn off the Alt+click switch.
+- Alt+click normally points an object out in chat. With this plugin it adds the object to your radar instead. To switch that back, open the Radar window, click "Settings" and turn off the Alt+click switch.
 - To remove the plugin, close Salem and delete the jar. To get your old list back too, delete `radar.xml` in the `Salem` folder and rename `radar.xml.before-radarplus` to `radar.xml`.
 - If something goes wrong, `radarplus.log` in the `Salem` folder usually says why.
 
