@@ -20,3 +20,11 @@ To update, close Salem and replace the jar. To remove a plugin, close Salem and 
 - Every plugin has a folder of its own with its source code, a readme and a list of changes.
 
 To add another plugin: give it a folder, put its jar in `downloads/`, and add a line to the table above.
+
+## License
+
+Copyright (C) 2026 Kaelosu
+
+The plugins here are free software: you can use, share and change them under the terms of the GNU Lesser General Public License, version 3, the license the Salem client's own code has. They come without any warranty. The full text is in [COPYING.LESSER](COPYING.LESSER), which adds to [COPYING](COPYING).
+
+Salem's own art, as seen in the pictures, belongs to its makers and is not covered by this.
