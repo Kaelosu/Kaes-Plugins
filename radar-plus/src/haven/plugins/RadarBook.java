@@ -28,8 +28,21 @@ final class RadarBook {
     static final class State {
         final RadarXml.Node n;
         final Entry of;
+        final int weight;
 
-        State(RadarXml.Node n, Entry of) { this.n = n; this.of = of; }
+        State(RadarXml.Node n, Entry of) {
+            this.n = n;
+            this.of = of;
+            weight = RadarFacts.weight(when());
+        }
+
+        /** Says nothing of how it looks, only how it sounds. */
+        boolean mute() {
+            for (String k : n.attrs.keySet())
+                if (!k.equals("when") && !k.equals("sound"))
+                    return false;
+            return n.get("sound") != null;
+        }
 
         String when() { return or(n.get("when"), ""); }
         String text() { return or(n.get("text"), or(of.text(), "")); }
@@ -240,6 +253,25 @@ final class RadarBook {
         RadarXml.Node n = xml.add(xml.root, "group", "name", name, "show", "true", "showicon", "true", "shape", "circle", "tooltip", "true", "color", "#2dd4bf");
         changed();
         return n;
+    }
+
+    /** The sound for those in one colour of the kin list; null: as for everybody. */
+    void kinsound(Entry e, int group, String sound) {
+        State s = kin(e, group);
+        if (s != null && sound == null && s.mute())
+            xml.remove(s.n);
+        else if (s != null)
+            xml.set(s.n, "sound", sound);
+        else if (sound != null)
+            xml.add(e.n, "state", "when", "kingroup:" + group, "sound", sound);
+        changed();
+    }
+
+    static State kin(Entry e, int group) {
+        for (State s : e.states)
+            if (s.when().equals("kingroup:" + group))
+                return s;
+        return null;
     }
 
     void remove(RadarXml.Node n) {

@@ -23,6 +23,34 @@ final class Seen {
 
     private static final Field SDT = field(ResDrawable.class, "sdt"), HP = field(GobHealth.class, "hp"), POSES = field(Composite.class, "rusty_lastposes");
 
+    /* Arcana doesn't keep which pose something was given. But what moves its model shares a piece with the file of the pose, so the file can be found by it. */
+    private static final Field MODS = field(Composited.Poses.class, "mods"), CACHE = field(Resource.class, "cache");
+    private static final java.util.Map<Object, String> moves = new java.util.WeakHashMap<Object, String>();
+
+    private static String pose(Object piece) {
+        String n = moves.get(piece);
+        if (n == null && CACHE != null) {
+            try {
+                java.util.Map<?, ?> all = (java.util.Map<?, ?>) CACHE.get(null);
+                java.util.List<Object> l;
+                synchronized (all) {
+                    l = new ArrayList<Object>(all.values());
+                }
+                for (Object o : l) {
+                    Resource r = (Resource) o;
+                    if (r != null && !r.loading && r.name != null && (r.name.startsWith("gfx/kritter/") || r.name.startsWith("gfx/borka/")))
+                        for (Skeleton.ResPose p : r.layers(Skeleton.ResPose.class))
+                            moves.put(p.effects, r.name);
+                }
+            } catch (Exception e) {
+            }
+            n = moves.get(piece);
+            if (n == null)
+                moves.put(piece, n = "");
+        }
+        return n == null || n.isEmpty() ? null : n;
+    }
+
     static String name(Gob g) {
         try {
             Drawable d = g.getattr(Drawable.class);
@@ -64,6 +92,52 @@ final class Seen {
         }
     }
 
+    private static byte[] blob(Gob g) {
+        try {
+            Drawable d = g.getattr(Drawable.class);
+            Message m = SDT == null || !(d instanceof ResDrawable) ? null : (Message) SDT.get(d);
+            return m == null || m.blob == null ? new byte[0] : m.blob;
+        } catch (Exception e) {
+            return new byte[0];
+        }
+    }
+
+    /** How many parts the model has that can be there or not; for a plant the last of them, counted from 0. */
+    private static int parts(Resource r, boolean last) {
+        java.util.Set<Integer> s = new java.util.HashSet<Integer>();
+        int l = 0;
+        for (FastMesh.MeshRes m : r.layers(FastMesh.MeshRes.class))
+            if (m.id >= 0) {
+                s.add((int) m.id);
+                l = Math.max(l, m.id);
+            }
+        return last ? l : s.size();
+    }
+
+    private static int most(Gob g) {
+        try {
+            return parts(((ResDrawable) g.getattr(Drawable.class)).res.get(), false);
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** A field says which plant is on it (the number of its file), and how far that is. */
+    private static void crop(Gob g, RadarFacts x) {
+        byte[] b = blob(g);
+        if (b.length < 2)
+            return;
+        x.crop = "";
+        x.stage = b.length > 2 ? b[2] & 0xff : 0;
+        try {
+            Resource r = g.glob.sess.getres((short) (b[0] & 0xff | (b[1] & 0xff) << 8)).get();
+            x.crop = RadarFacts.last(r.name).toLowerCase(java.util.Locale.ROOT);
+            x.last = parts(r, true);
+        } catch (RuntimeException e) {
+            /* not here yet */
+        }
+    }
+
     static RadarFacts look(Gob g, String res, long me) {
         RadarFacts x = new RadarFacts();
         x.name = res;
@@ -92,6 +166,17 @@ final class Seen {
                 java.util.Collections.sort(x.parts);
             } catch (RuntimeException e) {
             }
+        RadarFacts.Kind kind = RadarFacts.kind(res);
+        if (kind == RadarFacts.Kind.BOARDS && blob(g).length == 0 && x.parts.isEmpty())
+            x.parts.add(16);
+        if (kind == RadarFacts.Kind.GATE || kind == RadarFacts.Kind.DOOR) {
+            x.hinged = true;
+            x.open = (f & 1) != 0;
+        }
+        if (kind == RadarFacts.Kind.BIN)
+            x.most = most(g);
+        if (kind == RadarFacts.Kind.FIELD)
+            crop(g, x);
         for (int again = 0; again < 3; again++)
             try {
                 for (Gob.Overlay o : new ArrayList<Gob.Overlay>(g.ols))
@@ -117,6 +202,10 @@ final class Seen {
                 if (p != null)
                     for (Object o : new ArrayList<Object>(p))
                         add(x.poses, name(((ResData) o).res));
+                else if (POSES == null && c.comp != null && MODS != null)
+                    for (Skeleton.PoseMod m : (Skeleton.PoseMod[]) MODS.get(c.comp.poses))
+                        if (m instanceof Skeleton.TrackMod)
+                            add(x.poses, pose(((Skeleton.TrackMod) m).effects));
             } catch (Exception e) {
             }
         }

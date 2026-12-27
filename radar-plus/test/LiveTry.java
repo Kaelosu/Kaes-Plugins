@@ -90,7 +90,7 @@ public class LiveTry {
         javax.imageio.ImageIO.write(all, "png", new java.io.File(out + "-marks.png")); check("no trouble with OpenGL", gl.glGetError() == 0);
         /* sounds */
         restore.invoke(book, x.replace("@K@", " sound=\"Ping\"").replace("@S@", " sound=\"Bell\"").replace("@C@", " sound=\"Knock\"").replaceAll("@.@", ""));
-        Field rings = f(rl.getClass(), "rings"); Thread.sleep(250); glob.oc.radar.getMarkers(); check("what was there already is quiet, " + rings.getInt(rl), rings.getInt(rl) == 0);
+        f(rl.getClass(), "here").set(rl, 1L); Field rings = f(rl.getClass(), "rings"); f(rl.getClass(), "quiet").set(rl, true); Thread.sleep(250); glob.oc.radar.getMarkers(); check("what was there already is quiet, " + rings.getInt(rl), rings.getInt(rl) == 0);
         thing(206, "gfx/terobjs/chest", 100, 300); thing(207, "gfx/terobjs/chest", 110, 300); Thread.sleep(250); glob.oc.radar.getMarkers(); check("two new chests ring once", rings.getInt(rl) == 1);
         objs.get(204L).ols.clear(); Thread.sleep(250); glob.oc.radar.getMarkers(); check("going out is quiet", rings.getInt(rl) == 1);
         effect(objs.get(204L), "gfx/fx/ismoke"); Thread.sleep(250); glob.oc.radar.getMarkers(); check("lit rings", rings.getInt(rl) == 2);
@@ -107,6 +107,92 @@ public class LiveTry {
         shot(out + "-23.png"); check("settings", click("Settings")); shot(out + "-24.png");
         check("a border colour", click("Settings") && click("Border colour")); shot(out + "-25.png"); ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27));
         System.out.println(book.toString());
+        later(out, plus, book, rl, restore, rings);
+    }
+
+    static boolean sees(long id, String what) throws Exception { String s = says(id); boolean ok = s.startsWith(what + " #"); if (!ok) System.out.println("     " + id + " is " + s + ", not " + what); return ok; }
+    static Gob person(long id, String kin, int group) { Gob o = gob(id, 50, 50); o.setattr(new Composite(o, res("gfx/borka/body").indir())); o.setattr(new GobIcon(o, res("gfx/terobjs/mm/leanto").indir())); if (kin != null) o.setattr(new KinInfo(o, kin, group, 0)); return o; }
+    static int rang(Object rl, Field rings, int ms) throws Exception { int was = rings.getInt(rl); for (int i = 0; i < ms / 100; i++) { Thread.sleep(100); glob.oc.radar.getMarkers(); } return rings.getInt(rl) - was; }
+
+    /** What came with 1.4: what the parts of models mean, sounds by kin colour, quiet at login, typing, the game's sounds, layers. */
+    static void later(String out, Object plus, Object book, Object rl, Method restore, Field rings) throws Exception {
+        objs.clear(); Widget w = win();
+        String[][] kinds = {{"dframe", "dry:Dry", "drying:Drying", "empty:Empty", "dry,room:Dry and room"}, {"haystack", "dry:Dry hay", "drying:Fresh hay", "empty:Empty"}, {"boardpile", "dry:Dry boards", "drying:Fresh boards"}, {"blackberrybush", "berries:Berries", "!berries:No berries"},
+            {"brazier", "empty:Out of coal"}, {"torchpost", "empty:No torch"}, {"splitrailgate", "open:Open", "closed:Shut"}, {"field", "ripe:Ripe", "planted:Growing", "empty:Bare", "crop:cotton,planted:Cotton"}, {"boardbin", "empty:Empty", "full:Full"}, {"chest", "part:0:Zero"}};
+        StringBuilder x = new StringBuilder("<radarConfig radarplus=\"3\">\n<group name=\"T\" show=\"true\">\n");
+        for (String[] k : kinds) { x.append("<marker match=\"gfx/terobjs/" + k[0] + "\" text=\"" + k[0] + "\">\n"); for (int i = 1; i < k.length; i++) { int c = k[i].lastIndexOf(':'); x.append("<state when=\"" + k[i].substring(0, c) + "\" text=\"" + k[i].substring(c + 1) + "\"/>\n"); } x.append("</marker>\n"); }
+        x.append("<marker pattern=\"gfx/kritter/deer/.+\" text=\"Deer\"><state when=\"moving\" text=\"Runs\"/><state when=\"dead\" text=\"Dead deer\"/></marker>\n<marker match=\"gfx/terobjs/thornbush\" text=\"T\"><state when=\"part:0\" text=\"old words\"/></marker>\n");
+        x.append("<marker match=\"gfx/borka/body\" text=\"Person\" sound=\"Bell\"><state when=\"npc\" text=\"NPC\" sound=\"none\"/><state when=\"player\" text=\"Player\" size=\"large\"/><state when=\"kingroup:1\" sound=\"none\"/><state when=\"kingroup:2\" sound=\"sfx/kritter/roar-1\"/></marker>\n</group>\n</radarConfig>");
+        restore.invoke(book, x.toString());
+        int[][] fr = {{1, 0}, {2, 0}, {3, 1}, {4, 2}, {8, 2}, {9, 2}, {12, 2}, {0, 3}, {16, 0}, {48, 1}, {64, 2}, {33, 1}}; String[] say = {"Dry and room", "Dry", "Drying", "Empty"};
+        for (int i = 0; i < fr.length; i++) thing(300 + i, "gfx/terobjs/dframe", 0, 0, fr[i][0], 0, 0, 0);
+        for (int i = 0; i < fr.length; i++) check("drying frame " + fr[i][0], sees(300 + i, say[fr[i][1]]));
+        thing(320, "gfx/terobjs/haystack", 0, 0, 0xf0); thing(321, "gfx/terobjs/haystack", 0, 0, 1); thing(322, "gfx/terobjs/haystack", 0, 0, 0); check("hay", sees(320, "Dry hay") && sees(321, "Fresh hay") && sees(322, "Empty"));
+        thing(323, "gfx/terobjs/boardpile", 0, 0, 1, 0, 0, 0); thing(324, "gfx/terobjs/boardpile", 0, 0, 0, 0, 1, 0); thing(325, "gfx/terobjs/boardpile", 0, 0); check("board piles", sees(323, "Dry boards") && sees(324, "Fresh boards") && sees(325, "Fresh boards"));
+        thing(326, "gfx/terobjs/blackberrybush", 0, 0, 3, 0, 0, 0); thing(327, "gfx/terobjs/blackberrybush", 0, 0, 2, 0, 0, 0); check("berries", sees(326, "Berries") && sees(327, "No berries"));
+        state(objs.get(326L), "gfx/terobjs/blackberrybush", 2, 0, 0, 0); check("picked while you look", sees(326, "No berries"));
+        thing(328, "gfx/terobjs/brazier", 0, 0, 0); thing(329, "gfx/terobjs/brazier", 0, 0, 1); thing(330, "gfx/terobjs/torchpost", 0, 0, 0); thing(331, "gfx/terobjs/torchpost", 0, 0, 1); check("braziers and torches", sees(328, "Out of coal") && sees(329, "brazier") && sees(330, "No torch") && sees(331, "torchpost"));
+        thing(332, "gfx/terobjs/splitrailgate", 0, 0, 0, 0, 0, 0); thing(333, "gfx/terobjs/splitrailgate", 0, 0, 1, 0, 0, 0); check("gates", sees(332, "Shut") && sees(333, "Open"));
+        thing(334, "gfx/terobjs/boardbin", 0, 0, 7); thing(335, "gfx/terobjs/boardbin", 0, 0, 1); check("bins", sees(334, "Full") && sees(335, "boardbin"));
+        thing(336, "gfx/terobjs/thornbush", 0, 0, 1); check("words of before 1.4", sees(336, "old words"));
+        /* a field: the number of the plant's file, and how far it is */
+        final Resource pumpkin = res("gfx/terobjs/plants/pumpkin"), cotton = res("gfx/terobjs/plants/cotton");
+        Field unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true); sun.misc.Unsafe U = (sun.misc.Unsafe) unsafe.get(null);
+        Session fake = (Session) U.allocateInstance(Numbers.class); Object real = f(Glob.class, "sess").get(glob); U.putObject(glob, U.objectFieldOffset(f(Glob.class, "sess")), fake);
+        Numbers.of.put(77, pumpkin); Numbers.of.put(-300, cotton);
+        for (int i = 0; i < 4; i++) { gob(340 + i, 0, 0); }
+        Class<?> seen = Class.forName("haven.plugins.Seen"); Method look = seen.getDeclaredMethod("look", Gob.class, String.class, long.class); look.setAccessible(true); Class<?> facts = Class.forName("haven.plugins.RadarFacts"); Method when = facts.getDeclaredMethod("when"); when.setAccessible(true);
+        byte[][] fd = {{}, {77, 0, 1}, {77, 0, 4}, {(byte) -44, (byte) -2, 2}}; String[] fs = {"empty", "planted,crop:pumpkin", "ripe,crop:pumpkin", "planted,crop:cotton"};
+        for (int i = 0; i < 4; i++) { ResDrawable rd = (ResDrawable) U.allocateInstance(ResDrawable.class); U.putObject(rd, U.objectFieldOffset(f(ResDrawable.class, "res")), res("gfx/terobjs/field").indir()); U.putObject(rd, U.objectFieldOffset(f(ResDrawable.class, "sdt")), new Message(0, fd[i])); ((Map<Object, Object>) (Map) get(objs.get(340L + i), "attr")).put(Drawable.class, rd); String s = (String) when.invoke(look.invoke(null, objs.get(340L + i), "gfx/terobjs/field", -1L)); check("field: " + s, s.equals(fs[i])); }
+        U.putObject(glob, U.objectFieldOffset(f(Glob.class, "sess")), real); objs.clear();
+        /* dead */
+        Gob deer = gob(350, 0, 0); Composite c = new Composite(deer, res("gfx/kritter/deer/deer").indir()); deer.setattr(c); check("a deer", sees(350, "Deer"));
+        c.getpose(); c.chposes(new ArrayList<Indir<Resource>>(Arrays.asList(res("gfx/kritter/deer/knock").indir())), false); c.ctick(20); check("a dead deer", sees(350, "Dead deer")); c.chposes(new ArrayList<Indir<Resource>>(Arrays.asList(res("gfx/kritter/deer/walking").indir())), false); c.ctick(20); check("up again", sees(350, "Deer")); objs.clear();
+        /* at login, and by kin colour */
+        Class<?> lc = rl.getClass(); GameUI gu = (GameUI) U.allocateInstance(GameUI.class); MapView mv = (MapView) U.allocateInstance(MapView.class); U.putObject(gu, U.objectFieldOffset(f(GameUI.class, "map")), mv); U.putLong(mv, U.objectFieldOffset(f(MapView.class, "plgob")), 400L);
+        ((Map<?, ?>) f(lc, "heard").get(rl)).clear(); ((Map<?, ?>) f(lc, "rang").get(rl)).clear(); f(lc, "here").set(rl, 0L); f(lc, "quiet").set(rl, true); glob.oc.radar.getMarkers();
+        person(400, null, 0); person(401, null, 0); check("you before your own number is known", rang(rl, rings, 700) == 0);
+        GameUI wasgui = ui.gui; ui.gui = gu; check("logging in is quiet", rang(rl, rings, 4600) == 0); person(402, null, 0); check("then a player rings", rang(rl, rings, 800) == 1); ((Map<?, ?>) f(lc, "rang").get(rl)).clear();
+        person(403, "Green", 1); check("green doesn't", rang(rl, rings, 700) == 0); check("and looks like any player", ((Marker) mark(403)).getTooltip().equals("Green"));
+        person(404, "Red", 2); check("red rings", rang(rl, rings, 700) == 1); String log = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(Config.userhome, "radarplus.log")), "UTF-8"); check("with the roar", log.contains("sfx/kritter/roar-1")); ((Map<?, ?>) f(lc, "rang").get(rl)).clear();
+        Gob late = person(405, null, 0); glob.oc.radar.getMarkers(); Thread.sleep(210); glob.oc.radar.getMarkers(); late.setattr(new KinInfo(late, "Late", 1, 0)); check("a friend whose name comes a moment later doesn't", rang(rl, rings, 900) == 0);
+        ui.gui = wasgui; objs.clear();
+        /* the game's sounds */
+        Class<?> snd = Class.forName("haven.plugins.RadarSound"); Method all = snd.getDeclaredMethod("all"), game = snd.getDeclaredMethod("game", String.class), called = snd.getDeclaredMethod("called", String.class); all.setAccessible(true); game.setAccessible(true); called.setAccessible(true);
+        int n = 0, broken = 0; for (String[] s : (List<String[]>) all.invoke(null)) { n++; byte[] b = (byte[]) game.invoke(null, s[0]); if (b.length < 4000 || b.length > 6 * 176400 || b.length % 4 != 0) { broken++; System.out.println("     " + s[0] + " " + b.length); } } check(n + " sounds of the game can be played", n > 100 && broken == 0);
+        /* the window's new pages */
+        f(w.getClass(), "tab").set(w, "list"); f(w.getClass(), "group").set(w, "T"); f(w.getClass(), "search").set(w, ""); f(w.getClass(), "scroll").set(w, 0); f(w.getClass(), "opened").set(w, "");
+        Object body = null; for (Object e : (List<?>) get(((List<?>) get(book, "groups")).get(0), "entries")) if (get(e, "match").equals("gfx/borka/body")) body = e;
+        f(w.getClass(), "chosen").set(w, get(body, "n")); f(w.getClass(), "scroll").set(w, 420); step(); shot(null); shot(out + "-30.png");
+        check("the square for blue", click("kin3")); shot(out + "-31.png"); List<?> menu = (List<?>) get(w, "menu"); check("its menu", menu.size() > 8);
+        for (Object p : menu) if (get(p, "s").toString().startsWith("A sound of the game")) { f(w.getClass(), "menu").set(w, null); ((Runnable) get(p, "does")).run(); }
+        click("search"); type("bear"); shot(out + "-32.png"); check("bear", click("sfx/kritter/roar-1")); check("kept", book.toString().contains("when=\"kingroup:3\" sound=\"sfx/kritter/roar-1\"")); check("done", click("Done") && get(w, "tab").equals("list"));
+        /* layers */
+        check("a layer", click("order" + get(body, "n").hashCode())); type("9"); type("0"); type("\n"); check("kept in the file", book.toString().contains("order=\"90\"")); person(406, null, 0); Marker m = mark(406); check("and used: " + m.order, m.order == 90); objs.clear();
+        /* typing */
+        GameUI gui2 = ui.gui; click("search"); Widget fo = ui.root; while (get(fo, "focused") != null) fo = (Widget) get(fo, "focused"); check("a text box of the client has the keyboard", fo instanceof TextEntry); 
+        try { Method tx = Class.forName("haven.FayteKeys").getDeclaredMethod("texting", UI.class); tx.setAccessible(true); check("Arcana keeps M and space to itself", (Boolean) tx.invoke(null, ui)); } catch (ClassNotFoundException e) { }
+        for (int i = 0; i < 10; i++) type("\b"); int hot = keys("mossy log"); check("mossy log: " + get(w, "search") + ", " + hot + " hotkeys", get(w, "search").equals("mossy log") && hot == 0); shot(out + "-33.png");
+        type("\n"); fo = ui.root; while (get(fo, "focused") != null) fo = (Widget) get(fo, "focused"); check("and gives it back", fo == w && get(w, "editing").equals("")); check("hotkeys work again", keys("z") == 1);
+        check("another box right after", click("search")); type("x"); check("typed", get(w, "search").toString().endsWith("x")); check("a click in the same box keeps it", click("search") && get(w, "editing").equals("search")); for (int i = 0; i < 12; i++) type("\b");
+        /* volume */
+        check("settings", click("Settings")); check("the slider", click("volume")); shot(out + "-34.png"); Method vol = snd.getDeclaredMethod("volume"); vol.setAccessible(true); check("half way is as usual: " + vol.invoke(null), vol.invoke(null).equals(100));
+        click("Settings"); check("no trouble with OpenGL", gl.glGetError() == 0);
+    }
+
+    static class Numbers extends Session {
+        static final Map<Integer, Resource> of = new HashMap<Integer, Resource>();
+        Numbers() { super(null, null, null); }
+        public Indir<Resource> getres(int id) { return of.get(id).indir(); }
+    }
+
+    /** Keys as the keyboard sends them, down and typed; how many got past the box to the hotkeys. */
+    static int keys(String s) throws Exception {
+        final int[] n = {0};
+        Widget hot = new Widget(Coord.z, Coord.z, ui.root) { public boolean globtype(char key, java.awt.event.KeyEvent ev) { n[0]++; return true; } };
+        hot.unlink(); hot.next = ui.root.child; ui.root.child.prev = hot; ui.root.child = hot;
+        for (char c : s.toCharArray()) { java.awt.Panel p = new java.awt.Panel(); ui.keydown(new java.awt.event.KeyEvent(p, 401, 0, 0, Character.toUpperCase(c), c)); ui.type(new java.awt.event.KeyEvent(p, 400, 0, 0, 0, c)); }
+        ui.destroy(hot); return (n[0] + 1) / 2;
     }
 
     static void type(String s) { for (char c : s.toCharArray()) { java.awt.event.KeyEvent e = new java.awt.event.KeyEvent(new java.awt.Panel(), 400, 0, 0, 0, c); ui.type(e); } }

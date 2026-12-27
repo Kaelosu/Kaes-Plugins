@@ -1,17 +1,17 @@
 # Radar Plus
 
-A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.3 ([changes](CHANGELOG.md)).
+A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.4 ([changes](CHANGELOG.md)).
 
 ![Editing a lean-to in the Radar window](pictures/edit.png)
 
 ## Features
 
-- **Shows what state things are in.** Lean-tos show as claimed or unclaimed, smelters, kilns and other fires as lit or unlit. Players, NPCs and mannequins each get their own marker.
+- **Shows what state things are in.** Lean-tos show as claimed or unclaimed, smelters, kilns and other fires as lit or unlit, berry bushes with or without berries, gates open or shut, drying frames, hay and boards dry or not, fields ripe or growing, animals alive or dead. Players, NPCs and mannequins each get their own marker.
 - **Fruit trees only when they have fruit.** One switch in the "Fruit" group hides every fruit tree with nothing on it.
 - **Edit your radar in the game.** Search the list, turn things or whole groups on and off, and change names, colors and shapes. No more editing `radar.xml` by hand.
 - **Different looks for each state.** Give one thing its own name, color and shape for each state, or hide it in that state.
 - **Make it yours.** Every group, thing and look can have its own size, border color and sound. Use any of the game's pictures as an icon, with a border around it or in a circle, square or diamond, with or without the small colored dot.
-- **Sounds.** Give something a sound and it rings when one comes into view, or when it changes, such as a smelter going out.
+- **Sounds.** Give something a sound and it rings when one comes into view, or when it changes, such as a smelter going out. Use one of the plugin's own or about 200 of the game's, and give each color of your kin list a sound or none.
 - **Add things three ways.** Alt+click an object in the world, use "Point at something" and click it (Shift+click for several), or pick from what is near you or by name.
 - **Keeps your list.** Your `radar.xml` is used as it is. A backup is saved the first time.
 

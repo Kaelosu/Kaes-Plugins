@@ -244,6 +244,15 @@ final class RadarLive extends Radar {
         Map<Long, Mark> next = new HashMap<Long, Mark>();
         List<Marker> show = new ArrayList<Marker>();
         long me = plus.me(), n = System.currentTimeMillis();
+        /* the game is still putting the world there: what comes in now was there before */
+        if (here == 0 && me >= 0)
+            for (Gob g : all)
+                if (g.id == me)
+                    here = n;
+        boolean was0 = quiet;
+        quiet = here == 0 || n - here < SETTLE;
+        if (was0 && !quiet && RadarPlus.setting("atlogin", "off").equals("on"))
+            heard.clear();
         for (Gob g : all) {
             String res = Seen.name(g);
             if (res == null)
@@ -261,13 +270,25 @@ final class RadarLive extends Radar {
                 m = mark(was, res, g, true, Color.WHITE, "circle", 0, true, RadarFacts.last(res), null, style(null, null, "circle"));
             } else {
                 RadarFacts x = e.states.isEmpty() && !person ? null : Seen.look(g, res, me);
-                RadarBook.State s = null;
+                /* the one that says the most; what is only for the ear has no say in the looks */
+                RadarBook.State s = null, ear = null;
+                int sw = 0, ew = 0;
+                String so = "|";
                 if (x != null)
-                    for (RadarBook.State k : e.states)
-                        if (x.in(k.when())) {
+                    for (RadarBook.State k : e.states) {
+                        int w = k.weight;
+                        if (!x.in(k.when()))
+                            continue;
+                        so += k.when() + "|";
+                        if (w > sw && !k.mute()) {
                             s = k;
-                            break;
+                            sw = w;
                         }
+                        if (w > ew && k.n.get("sound") != null) {
+                            ear = k;
+                            ew = w;
+                        }
+                    }
                 Color c = s == null ? e.color() : s.color();
                 String t = s == null ? RadarBook.or(e.text(), res) : s.text().isEmpty() ? res : s.text();
                 String dot = RadarBook.of(s, e, "dot");
@@ -275,19 +296,19 @@ final class RadarLive extends Radar {
                 KinInfo k = g.getattr(KinInfo.class);
                 if (k != null && k.name != null && !k.name.isEmpty()) {
                     /* a look for all players leaves those on the kin list their name and colour */
-                    boolean any = s == null || s.when().equals("player");
+                    boolean any = s == null || s.when().equals("player") || s.when().startsWith("kin") && s.n.get("text") == null;
                     t = any ? k.name : k.name + " (" + t + ")";
                     if (any)
                         badge = null;
-                    if (any || s.n.get("color") == null)
+                    if (s == null || s.when().equals("player") || s.n.get("color") == null)
                         c = k.group >= 0 && k.group < BuddyWnd.gc.length ? BuddyWnd.gc[k.group] : c;
                 }
                 if ("true".equals(dot))
                     badge = c;
                 String shape = s == null ? e.shape() : s.shape();
-                m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : e.order(), e.icon(), t, badge, style(s, e, shape));
+                m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : RadarBook.number(RadarBook.of(s, e, "order"), 0), e.icon(), t, badge, style(s, e, shape));
                 if (g.id != me)
-                    hear(g.id, m, s, e, n);
+                    hear(g.id, m, ear, so, e, n, person);
             }
             next.put(g.id, m);
             if (m.template.visible)
@@ -311,9 +332,17 @@ final class RadarLive extends Radar {
     private static final long AWAY = 120000;
 
     private static final class Heard {
-        long last;
+        long last, due;
+        /** All that was so when it was last looked at. */
         String state;
     }
+
+    /** When you yourself came into the world, and how long after it nothing rings: you are a player who comes into view, too. */
+    private long here;
+    private static final long SETTLE = 4000;
+    private boolean quiet = true;
+    /** Whether somebody is on the kin list comes a moment after them. */
+    private static final long KNOW = 350;
 
     private final Map<Long, Heard> heard = new HashMap<Long, Heard>();
     /** A field of daisies rings once. */
@@ -321,7 +350,7 @@ final class RadarLive extends Radar {
     int rings;
 
     /** When it comes on the map, and when it turns into something that has a sound of its own. */
-    private void hear(long id, Mark m, RadarBook.State s, RadarBook.Entry e, long n) {
+    private void hear(long id, Mark m, RadarBook.State s, String so, RadarBook.Entry e, long n, boolean person) {
         Heard h = heard.get(id);
         if (!m.template.visible) {
             if (h != null)
@@ -329,12 +358,21 @@ final class RadarLive extends Radar {
             return;
         }
         String snd = RadarBook.of(s, e, "sound");
-        boolean fresh = h == null || n - h.last > AWAY, turned = !fresh && s != null && !s.when().equals(h.state) && s.n.get("sound") != null;
+        boolean fresh = h == null || n - h.last > AWAY, turned = !fresh && s != null && !h.state.contains("|" + s.when() + "|");
         if (h == null)
             heard.put(id, h = new Heard());
         h.last = n;
-        h.state = s == null ? null : s.when();
-        if (snd == null || snd.equals("none") || !fresh && !turned)
+        h.state = so;
+        if (quiet) {
+            h.due = 0;
+            return;
+        }
+        if (fresh || turned)
+            h.due = person ? n + KNOW : n;
+        if (h.due == 0 || n < h.due)
+            return;
+        h.due = 0;
+        if (snd == null || snd.equals("none"))
             return;
         String k = e.match + "/" + (s == null ? "" : s.when());
         Long t = rang.get(k);

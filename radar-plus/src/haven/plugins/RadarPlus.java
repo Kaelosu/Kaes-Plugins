@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Puts the live radar in the client's place, keeps radar.xml, and writes down what states there are. */
 final class RadarPlus extends Widget {
-    static final String VERSION = "1.3";
+    static final String VERSION = "1.4";
     private static final long MOST = 4000000;
 
     RadarBook book;
@@ -293,7 +293,10 @@ final class RadarPlus extends Widget {
             if (res == null || res.startsWith("gfx/terobjs/items/") || res.startsWith("gfx/terobjs/herbs/"))
                 continue;
             RadarFacts x = Seen.look(o, res, me);
-            if (!x.person && x.parts.isEmpty() && x.effects.isEmpty())
+            for (String e : x.effects)
+                if (e.startsWith("sfx/"))
+                    RadarSound.saw(e);
+            if (!x.person && x.parts.isEmpty() && x.effects.isEmpty() && !x.hinged && x.crop == null && !x.in("dead"))
                 continue;
             String s = res + "\tparts " + x.parts + "\teffects " + x.effects + (x.person ? "\t" + (x.me ? "me" : x.kin ? "kin" : "not kin") + (x.icon ? ", icon" : ", no icon") + (x.moving ? ", moving" : "")
                 + "\tdoes " + x.poses + "\twears " + x.wears.size() + " " + x.wears : "") + "\t= " + x.when();
