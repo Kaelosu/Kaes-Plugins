@@ -1,5 +1,8 @@
 # Changes in Radar Plus
 
+## 1.4.1
+- An alert with an animal's sound still rings when the Quality of Life plugin mutes that animal.
+
 ## 1.4
 - Fixed: typing in the Radar window no longer sets off hotkeys, and the space bar works (Arcana).
 - Fixed: no player alert when you log in. It was you. A switch in the settings rings for others who are there already.

@@ -1,6 +1,6 @@
 # Radar Plus
 
-A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.4 ([changes](CHANGELOG.md)).
+A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.4.1 ([changes](CHANGELOG.md)).
 
 ![Editing a lean-to in the Radar window](pictures/edit.png)
 

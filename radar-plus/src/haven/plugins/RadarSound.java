@@ -77,6 +77,13 @@ final class RadarSound {
     /** An alert, not a concert. */
     private static final int MOST = 6 * 44100 * 4;
 
+    /** The Quality of Life plugin mutes animals by putting silence in place of their sounds, and keeps what was there: an alert still rings. */
+    private static Resource.Audio whole(Resource r, Resource.Audio a) {
+        Object kept = System.getProperties().get("qol.sounds");
+        Object was = kept instanceof Map ? ((Map<?, ?>) kept).get(a) : null;
+        return was instanceof byte[] ? r.new Audio((byte[]) was, a.id) : a;
+    }
+
     /** Some have several takes, of which the game plays any. */
     static byte[] game(String name) throws IOException {
         Resource r = Resource.load(name);
@@ -86,7 +93,7 @@ final class RadarSound {
             throw new IOException("nothing to hear in it");
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         byte[] b = new byte[16384];
-        try (InputStream in = l.get((int) (Math.random() * l.size())).pcmstream()) {
+        try (InputStream in = whole(r, l.get((int) (Math.random() * l.size()))).pcmstream()) {
             for (int k; o.size() < MOST && (k = in.read(b)) > 0;)
                 o.write(b, 0, k);
         }
