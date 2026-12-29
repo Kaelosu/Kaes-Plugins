@@ -114,19 +114,29 @@ final class RadarPoint extends Widget {
 
     private void take(Coord at) {
         final boolean on = ui.modshift;
-        map.delay(new Look(at, new Found() {
-            public void it(Gob g) {
-                RadarXml.Node n = plus.point(g);
-                if (picking && n != null && !on) {
-                    boolean b = back;
-                    back = false;
-                    stop();
-                    if (b)
-                        RadarWindow.show(ui, n);
-                }
-            }
-        }));
+        map.delay(new Look(at, new Found() { public void it(Gob g) { got(g, on); } }));
     }
+
+    /** Something was clicked, in the world or on the little map; "on" if more is to come. */
+    void got(Gob g, boolean on) {
+        if (!picking) {
+            RadarXml.Node n = RadarPlus.adds() ? plus.point(g) : plus.find(g);
+            if (n != null && RadarPlus.opens())
+                RadarWindow.show(ui, n);
+            return;
+        }
+        RadarXml.Node n = plus.point(g);
+        if (n != null && !on) {
+            boolean b = back;
+            back = false;
+            stop();
+            if (b)
+                RadarWindow.show(ui, n);
+        }
+    }
+
+    /** Whether Alt is held and that is for the radar. */
+    static boolean alt(UI ui, int button) { return button == 1 && ui.modmeta && !ui.modctrl && !ui.modshift && (RadarPlus.adds() || RadarPlus.opens()); }
 
     private boolean placing() {
         try {
@@ -147,7 +157,7 @@ final class RadarPoint extends Widget {
                 return false;
             return took = true;
         }
-        if (button == 1 && ui.modmeta && !ui.modctrl && !ui.modshift && !RadarPlus.setting("alt", "on").equals("off") && !placing()) {
+        if (alt(ui, button) && !placing()) {
             take(c);
             return took = true;
         }

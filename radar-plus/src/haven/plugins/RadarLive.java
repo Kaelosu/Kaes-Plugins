@@ -30,6 +30,8 @@ final class RadarLive extends Radar {
         /** A state that has a colour of its own shows it on the game's picture too. */
         final Color badge;
         final Style style;
+        /** You are close to it, and it is one that blinks then. */
+        boolean close;
 
         Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, Style style, String looks) {
             super(res, g, t);
@@ -45,6 +47,8 @@ final class RadarLive extends Radar {
         public void override(String name, Color c) {}
 
         public void draw(GOut g, Coord c, double scale) {
+            if (close && System.currentTimeMillis() % 700 > 450)
+                return;
             Coord3f p = gob.getc();
             if (p == null)
                 return;
@@ -253,6 +257,8 @@ final class RadarLive extends Radar {
         quiet = here == 0 || n - here < SETTLE;
         if (was0 && !quiet && RadarPlus.setting("atlogin", "off").equals("on"))
             heard.clear();
+        Gob self = me < 0 ? null : glob.oc.getgob(me);
+        double reach = 11.0 * RadarPlus.reach();
         for (Gob g : all) {
             String res = Seen.name(g);
             if (res == null)
@@ -291,22 +297,22 @@ final class RadarLive extends Radar {
                     }
                 Color c = s == null ? e.color() : s.color();
                 String t = s == null ? RadarBook.or(e.text(), res) : s.text().isEmpty() ? res : s.text();
-                String dot = RadarBook.of(s, e, "dot");
-                Color badge = dot == null && s != null && !s.color().equals(e.color()) ? s.color() : null;
                 KinInfo k = g.getattr(KinInfo.class);
                 if (k != null && k.name != null && !k.name.isEmpty()) {
                     /* a look for all players leaves those on the kin list their name and colour */
-                    boolean any = s == null || s.when().equals("player") || s.when().startsWith("kin") && s.n.get("text") == null;
+                    boolean any = s == null || s.when().equals("player") || s.n.get("text") == null;
                     t = any ? k.name : k.name + " (" + t + ")";
-                    if (any)
-                        badge = null;
                     if (s == null || s.when().equals("player") || s.n.get("color") == null)
                         c = k.group >= 0 && k.group < BuddyWnd.gc.length ? BuddyWnd.gc[k.group] : c;
                 }
-                if ("true".equals(dot))
-                    badge = c;
+                Color badge = "true".equals(RadarBook.of(s, e, "dot")) ? c : null;
                 String shape = s == null ? e.shape() : s.shape();
-                m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : RadarBook.number(RadarBook.of(s, e, "order"), 0), e.icon(), t, badge, style(s, e, shape));
+                m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : RadarBook.number(RadarBook.of(s, e, "order"), 0), s == null ? e.icon() : s.icon(), t, badge, style(s, e, shape));
+                boolean close = self != null && g.id != me && m.template.visible && "true".equals(RadarBook.of(s, e, "blink")) && Math.hypot(g.rc.x - self.rc.x, g.rc.y - self.rc.y) <= reach;
+                /* the thing itself flashes once, too */
+                if (close && (was == null || !was.close))
+                    g.setattr(new GobHighlight(g));
+                m.close = close;
                 if (g.id != me)
                     hear(g.id, m, ear, so, e, n, person);
             }
@@ -380,7 +386,7 @@ final class RadarLive extends Radar {
             return;
         rang.put(k, n);
         rings++;
-        RadarSound.play(snd);
+        RadarSound.play(snd, RadarBook.number(RadarBook.of(s, e, "volume"), 100));
         plus.log("RING\t" + m.name + "\t" + snd);
     }
 

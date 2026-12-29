@@ -51,10 +51,29 @@ final class Seen {
         return n == null || n.isEmpty() ? null : n;
     }
 
+    /** The game calls a mannequin a body like any other, but it has no pose at all; people and NPCs always do something, if only standing. */
+    static final String DUMMY = "gfx/terobjs/mannequin";
+    private static final Field COMING = field(Composite.class, "nposes");
+
+    private static boolean dummy(Gob g, Composite c) {
+        if (c.comp == null || g.getattr(Moving.class) != null || g.getattr(KinInfo.class) != null || MODS == null && POSES == null)
+            return false;
+        try {
+            Collection<?> p = POSES == null ? null : (Collection<?>) POSES.get(c);
+            if (p != null && !p.isEmpty() || COMING != null && COMING.get(c) != null && !((Collection<?>) COMING.get(c)).isEmpty())
+                return false;
+            return MODS == null || c.comp.poses == null || ((Object[]) MODS.get(c.comp.poses)).length == 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     static String name(Gob g) {
         try {
             Drawable d = g.getattr(Drawable.class);
             Resource r = d instanceof ResDrawable ? ((ResDrawable) d).res.get() : d instanceof Composite ? ((Composite) d).base.get() : null;
+            if (r != null && d instanceof Composite && r.name.equals("gfx/borka/body") && dummy(g, (Composite) d))
+                return DUMMY;
             return r == null || r.name == null || r.name.isEmpty() ? null : r.name;
         } catch (RuntimeException e) {
             /* not here yet */

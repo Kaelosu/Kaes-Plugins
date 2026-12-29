@@ -82,6 +82,13 @@ public class XmlTry {
         q = new RadarFacts(); q.name = "gfx/terobjs/oresmelter"; check("cold", q.in("unlit") && !q.in("lit")); q.effects.add("gfx/fx/ismoke"); check("lit", q.in("lit") && q.when().equals("lit") && q.in("effect:smoke"));
         q = new RadarFacts(); q.name = "gfx/borka/body"; q.person = true; check("npc", q.in("npc") && !q.in("player")); q.icon = true; check("a stranger", q.in("player") && q.in("stranger") && !q.in("npc")); q.kin = true; check("kin", q.in("player") && !q.in("stranger")); q.me = true; check("me", !q.in("player") && !q.in("npc"));
         q = new RadarFacts(); q.person = true; q.wears.add("gfx/borka/mannequin"); check("mannequin", q.in("mannequin") && !q.in("npc") && !q.in("rubbish") && !q.in("") && q.in("!rubbish"));
+        /* from 1.4: a mannequin was a look of a person */
+        String[][] old = {{"<state when=\"mannequin\" text=\"Dummy\" color=\"#9aa3ad\" shape=\"square\"/><state when=\"npc\" text=\"NPC\"/>", "", "true Dummy"}, {"<state when=\"mannequin\" show=\"false\"/>", "", "false Mannequin"}, {"<state when=\"mannequin\" show=\"true\"/>", "<marker match=\"gfx/terobjs/mannequin\" text=\"Mine\" show=\"false\"/>", "true Mine"}, {"", "", "-"}};
+        for (String[] o : old) {
+            Files.write(f.toPath(), ("<radarConfig radarplus=\"3\"><group name=\"P\" show=\"true\"><marker pattern=\"gfx/borka/body\" text=\"Player\" sound=\"Bell\">" + o[0] + "</marker>" + o[1] + "</group></radarConfig>").getBytes("UTF-8"));
+            b = new RadarBook(f); check("changed once", b.begin(java.awt.Color.RED)); RadarBook.Entry dummy = b.own("gfx/terobjs/mannequin");
+            check("mannequin: " + (dummy == null ? "-" : dummy.show() + " " + dummy.title()), (dummy == null ? "-" : dummy.show() + " " + dummy.title()).equals(o[2]) && !b.toString().contains("when=\"mannequin\"") && (dummy == null || RadarBook.of(null, dummy, "sound") == null) && b.own("gfx/borka/body").states.size() == (o[0].contains("npc") ? 1 : 0)); check("not again", !b.begin(java.awt.Color.RED));
+        }
         System.out.println(bad == 0 ? "ALL GOOD" : bad + " FAILED");
     }
 }

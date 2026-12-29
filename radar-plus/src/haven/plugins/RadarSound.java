@@ -41,8 +41,11 @@ final class RadarSound {
     });
 
     /** One of the sounds made here, or one of the game's ("sfx/..."), which may have to be fetched first. False if there is no sound of that name. */
-    static boolean play(final String name) {
-        final double v = volume() * 0.008;
+    static boolean play(String name) { return play(name, 100); }
+
+    /** With a loudness of its own, in percent of what is set for all. */
+    static boolean play(final String name, int own) {
+        final double v = volume() * 0.008 * Math.max(0, Math.min(200, own)) / 100;
         if (name != null && name.startsWith("sfx/")) {
             if (v > 0)
                 player.execute(new Runnable() {

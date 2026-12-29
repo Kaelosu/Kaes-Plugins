@@ -49,7 +49,7 @@ final class RadarFacts {
 
     /* ---- what the parts of a model mean ---- */
 
-    enum Kind { FRAME, HAY, BOARDS, BUSH, TORCH, BRAZIER, BIN, GATE, DOOR, FIELD, BEAST, OTHER }
+    enum Kind { FRAME, HAY, BOARDS, BUSH, TORCH, BRAZIER, BIN, GATE, DOOR, FIELD, POT, BEAST, OTHER }
 
     /** By the name alone; "gfx/kritter/bear/.+" will do too. */
     static Kind kind(String res) {
@@ -67,6 +67,7 @@ final class RadarFacts {
         if (s.endsWith("gate") && !s.equals("companygate")) return Kind.GATE;
         if (s.equals("chest") || s.equals("cupboard")) return Kind.DOOR;
         if (s.equals("field")) return Kind.FIELD;
+        if (s.equals("herbpot") || s.equals("gardenerpot")) return Kind.POT;
         return Kind.OTHER;
     }
 
@@ -88,8 +89,11 @@ final class RadarFacts {
 
     private boolean oneside() { return some(0, 2, 4, 6) != some(1, 3, 5, 7); }
 
+    /** A pot has soil (part 0) and water in the saucer (part 1); what grows in it is put on top. */
+    private boolean plant() { return any(effects, "eqres"); }
+
     private boolean empty(Kind k) {
-        return k == Kind.FIELD ? crop == null : (k == Kind.FRAME || k == Kind.HAY || k == Kind.BOARDS || k == Kind.TORCH || k == Kind.BRAZIER || k == Kind.BIN) && parts.isEmpty();
+        return k == Kind.POT ? parts.isEmpty() && !plant() : k == Kind.FIELD ? crop == null : (k == Kind.FRAME || k == Kind.HAY || k == Kind.BOARDS || k == Kind.TORCH || k == Kind.BRAZIER || k == Kind.BIN) && parts.isEmpty();
     }
 
     private boolean ripe() { return crop != null && last > 0 && stage >= last; }
@@ -154,7 +158,9 @@ final class RadarFacts {
         if (k.equals("berries")) return t == Kind.BUSH && parts.contains(0);
         if (k.equals("open")) return hinged && open;
         if (k.equals("closed")) return hinged && !open;
-        if (k.equals("planted")) return t == Kind.FIELD && crop != null;
+        if (k.equals("planted")) return t == Kind.POT ? plant() : t == Kind.FIELD && crop != null;
+        if (k.equals("soil")) return t == Kind.POT && parts.contains(0);
+        if (k.equals("water")) return t == Kind.POT && parts.contains(1);
         if (k.equals("ripe")) return ripe();
         if (k.equals("dead")) return down(false);
         if (k.equals("skinned")) return down(true);
@@ -224,6 +230,9 @@ final class RadarFacts {
                 add(b, ripe() ? "ripe" : "planted");
                 if (!crop.isEmpty())
                     add(b, "crop:" + crop);
+            } else if (k == Kind.POT) {
+                add(b, plant() ? "planted" : parts.contains(0) ? "soil,!planted" : "!soil");
+                add(b, parts.contains(1) ? "water" : "!water");
             } else if (hinged)
                 add(b, open ? "open" : "closed");
             else if (!parts.isEmpty())
@@ -232,13 +241,22 @@ final class RadarFacts {
                 add(b, down(true) ? "skinned" : "dead");
         }
         for (String e : effects)
-            if (!burns(e))
+            if (!burns(e) && !e.startsWith("sfx/") && !(kind(name) == Kind.POT && e.contains("eqres")))
                 add(b, "effect:" + last(e));
         if (health < 4)
             add(b, "damaged");
         if (b.length() == 0)
             add(b, "bare");
         return b.toString();
+    }
+
+    /** The same without what comes and goes; "bare" if there is nothing to tell. */
+    String lasting() {
+        StringBuilder b = new StringBuilder();
+        for (String w : when().split(","))
+            if (!w.startsWith("effect:"))
+                add(b, w);
+        return b.length() == 0 ? "bare" : b.toString();
     }
 
     private static boolean burns(String e) {
@@ -302,6 +320,11 @@ final class RadarFacts {
         if (w.equals("berries")) return (not ? "without " : "with ") + (name.contains("thornbush") ? "flowers" : "berries");
         if (w.equals("empty")) return not ? "not empty" : k == Kind.FIELD ? "with nothing planted" : "empty";
         if (w.equals("filled") && !not) return k == Kind.TORCH ? "with a torch" : k == Kind.BRAZIER ? "with coal" : "with something in it";
+        if (k == Kind.POT) {
+            if (w.equals("planted")) return not ? "without a plant" : "with a plant";
+            if (w.equals("soil") || w.equals("part:0")) return not ? "without soil" : "with soil";
+            if (w.equals("water") || w.equals("part:1")) return not ? "not watered" : "watered";
+        }
         if (w.startsWith("crop:")) return (not ? "without " : "with ") + w.substring(5).trim();
         if (not) return null;
         if (w.equals("drying")) return k == Kind.HAY || k == Kind.BOARDS ? "still fresh" : "still drying";

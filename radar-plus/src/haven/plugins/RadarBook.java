@@ -49,6 +49,7 @@ final class RadarBook {
         Color color() { return or(RadarBook.color(n.get("color")), of.color()); }
         String shape() { return or(n.get("shape"), of.shape()); }
         boolean show() { return n.get("show") == null ? of.show() : n.get("show").equals("true"); }
+        boolean icon() { return n.get("showicon") == null ? of.icon() : n.get("showicon").equals("true"); }
     }
 
     static final class Entry {
@@ -321,10 +322,11 @@ final class RadarBook {
         return e == null || e.broad() ? null : e;
     }
 
+    /** The thing of a node of its own or of one of its looks. */
     Entry of(RadarXml.Node n) {
         for (Group g : groups)
             for (Entry e : g.entries)
-                if (e.n == n)
+                if (e.n == n || n != null && e.n.kids.contains(n))
                     return e;
         return null;
     }
@@ -406,6 +408,28 @@ final class RadarBook {
         ripe(group(name), true);
     }
 
+    /** A mannequin was a state of a person until 1.5; it is a thing of its own, with no part in the alert for players. */
+    private void dummies() {
+        for (Group g : new ArrayList<Group>(groups))
+            for (Entry e : g.entries)
+                for (State s : e.states)
+                    if (e.fits("gfx/borka/body") && s.when().equals("mannequin")) {
+                        boolean show = s.show();
+                        Entry own = own(Seen.DUMMY);
+                        RadarXml.Node n;
+                        if (own == null) {
+                            n = xml.add(g.n, "marker", "match", Seen.DUMMY, "text", or(s.n.get("text"), "Mannequin"));
+                            for (java.util.Map.Entry<String, String> x : s.n.attrs.entrySet())
+                                if (!x.getKey().equals("when") && !x.getKey().equals("text"))
+                                    xml.set(n, x.getKey(), x.getValue());
+                            xml.set(n, "show", show == g.show() ? null : show ? "true" : "false");
+                        } else if (show && !own.show())
+                            xml.set(own.n, "show", own.g.show() ? null : "true");
+                        xml.remove(s.n);
+                        changed();
+                    }
+    }
+
     /* ---- the first time ---- */
 
     static final String FIRES = "Fires and furnaces";
@@ -426,22 +450,24 @@ final class RadarBook {
         if (named)
             changed();
         String made = xml.root.get("radarplus");
+        if ("3".equals(made)) {
+            dummies();
+            set(xml.root, "radarplus", "4");
+            return true;
+        }
         if (made != null && !made.equals("1") && !made.equals("2"))
             return named;
         if (!"2".equals(made))
             orchards();
         plant();
         if (made != null) {
-            set(xml.root, "radarplus", "3");
+            dummies();
+            set(xml.root, "radarplus", "4");
             return true;
         }
         Entry p = own("gfx/borka/body");
         if (p != null && p.states.isEmpty()) {
-            add(p, "mannequin", "Mannequin", new Color(0x9aa3ad));
-            p = of(p.n);
-            add(p, "npc", "NPC", npc);
-            for (RadarXml.Node k : p.n.kids)
-                xml.set(k, "shape", k.get("when").equals("npc") ? "diamond" : "square");
+            xml.set(add(p, "npc", "NPC", npc), "shape", "diamond");
             if (own("gfx/terobjs/mannequin") == null) {
                 RadarXml.Node n = add(of(p.n).g, "gfx/terobjs/mannequin", "Mannequin");
                 xml.set(n, "color", "#9aa3ad");
@@ -473,7 +499,7 @@ final class RadarBook {
             if (e != null && e.states.isEmpty())
                 add(e, "lit", e.title() + ", lit", new Color(0xff8a1e));
         }
-        set(xml.root, "radarplus", "3");
+        set(xml.root, "radarplus", "4");
         return true;
     }
 }

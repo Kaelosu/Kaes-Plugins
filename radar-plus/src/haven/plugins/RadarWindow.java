@@ -54,7 +54,9 @@ final class RadarWindow extends Widget {
     private String group = "", search = "";
     private RadarXml.Node chosen;
     private String opened = "", sure = "";
-    private int scroll, navscroll, length, navlength;
+    private int scroll, navscroll, length, navlength, view;
+    /** The strip with buttons above a long list; it doesn't scroll. */
+    private static final int BAR = 38;
     private List<RadarPlus.Near> near = new ArrayList<RadarPlus.Near>();
     private double acc = 1;
     private boolean closing;
@@ -98,14 +100,15 @@ final class RadarWindow extends Widget {
         open.show();
         open.raise();
         if (n != null)
-            open.go(open.plus.book.of(n));
+            open.go(open.plus.book.of(n), n);
     }
 
-    private void go(RadarBook.Entry e) {
+    private void go(RadarBook.Entry e, RadarXml.Node look) {
         if (e == null)
             return;
         finish(true);
         chosen = e.n;
+        part(e.n, look == null || look == e.n ? "" : id(look));
         group = e.g.name();
         search = "";
         tab = "list";
@@ -480,7 +483,7 @@ final class RadarWindow extends Widget {
     private void typed() {
         if (editing.equals("search")) {
             search = edit.line;
-            scroll = 0;
+            scroll = page = 0;
         }
     }
 
@@ -516,6 +519,7 @@ final class RadarWindow extends Widget {
     private void choice(GOut g, String now, final int x, final int y, final int w, final List<Pick> l) {
         final Coord o = org;
         boolean over = zone(x, y, w, 26, null, new Runnable() { public void run() { menu(o.x + x, o.y + y + 28, w, l); } });
+        called(now);
         frame(g, x, y, w, 26, over ? LIFT : BACK, over ? DIM : EDGE);
         say(g, small, fit(small, now, w - 34), TEXT, x + 10, y + 13);
         g.chcolor(DIM);
@@ -605,7 +609,8 @@ final class RadarWindow extends Widget {
                 public void run() {
                     finish(true);
                     tab = t[0];
-                    scroll = 0;
+                    scroll = page = 0;
+                    added = null;
                     acc = 1;
                 }
             });
@@ -631,13 +636,26 @@ final class RadarWindow extends Widget {
         if (!tab.equals("settings"))
             field(g, "search", NAV + PAD, HEAD + 4, sz.x - NAV - PAD * 2, search, tab.equals("pictures") ? "Search pictures: crow, feather, mushroom\u2026" : tab.equals("sounds") ? "Search sounds: bear, bell, laugh\u2026" : tab.equals("near") ? "Search what is near you" : tab.equals("names") ? "Search everything there is: smelter, bear, chest\u2026" : "Search the whole list", null);
         int top = HEAD + (tab.equals("settings") ? 8 : 40);
+        if (tab.equals("sounds") || tab.equals("pictures") || tab.equals("names")) {
+            org = new Coord(NAV + 1, top);
+            from = org;
+            to = new Coord(sz.x - 1, top + BAR);
+            GOut up = g.reclip(org, new Coord(sz.x - NAV - 2, BAR));
+            if (tab.equals("sounds"))
+                soundbar(up);
+            else if (tab.equals("pictures"))
+                picturebar(up);
+            else
+                namebar(up);
+            top += BAR;
+        }
         org = new Coord(NAV + 1, top);
         from = new Coord(NAV + 1, top);
         to = new Coord(sz.x - 1, sz.y - 1);
         GOut in = g.reclip(new Coord(NAV + 1, top), new Coord(sz.x - NAV - 2, sz.y - top - 1));
         int y0 = 2 - scroll;
         length = (tab.equals("list") ? list(in, y0) : tab.equals("near") ? near(in, y0) : tab.equals("pictures") ? pictures(in, y0) : tab.equals("sounds") ? sounds(in, y0) : tab.equals("settings") ? settings(in, y0) : names(in, y0)) + scroll;
-        int view = sz.y - top - 1;
+        view = sz.y - top - 1;
         scroll = Math.max(0, Math.min(scroll, length - view));
         if (length > view)
             box(in, sz.x - NAV - 8, 2 + (view - 4) * scroll / length, 4, Math.max(20, (view - 4) * view / length), EDGE);
@@ -790,7 +808,9 @@ final class RadarWindow extends Widget {
         });
         y += 34;
         say(g, small, "All of them:", DIM, PAD, y + 13);
-        more(g, n, null, null, null, PAD + 78, y);
+        size(g, n, n.get("size"), "As in the settings", PAD + 78, y);
+        border(g, n, n.get("border"), "None", PAD + 222, y);
+        sound(g, n, n.get("sound"), "None", PAD + 328, y, 128);
         if (!RadarBook.orchard(r).isEmpty()) {
             y += 34;
             final boolean ripe = RadarBook.ripe(r);
@@ -833,7 +853,7 @@ final class RadarWindow extends Widget {
             for (RadarBook.State s : e.states)
                 if (s.show() && !s.mute() && tx < wide() - 200) {
                     sample(g, s, e, true, tx, y + 10);
-                    tx += e.icon() && RadarBook.of(s, e, "icon") != null ? 26 : 18;
+                    tx += s.icon() && RadarBook.of(s, e, "icon") != null ? 26 : 18;
                 }
         say(g, small, fit(small, t, wide() - tx - 40), FAINT, tx + 6, y + ROW / 2);
         toggle(g, show, PAD + wide() - 36, y + 10, show ? "Shown on the map" : "Not shown", new Runnable() {
@@ -854,28 +874,48 @@ final class RadarWindow extends Widget {
         return b.toString();
     }
 
+    /* ---- a thing, and its looks ---- */
+
+    /** Which part is open: "" for the thing itself, else one of its looks; only one is, unless all are shown. */
+    private String part = "";
+    private boolean full;
+    private RadarXml.Node partof;
+
+    private static String id(RadarXml.Node n) { return "s" + System.identityHashCode(n); }
+
+    private void part(RadarXml.Node of, String p) {
+        if (partof != of)
+            full = false;
+        partof = of;
+        part = p;
+    }
+
+    /** What only says how somebody on the kin list sounds has its place in the row of colours. */
+    private static boolean aside(RadarBook.State s) { return s.mute() && s.when().startsWith("kingroup:"); }
+
+    /** A new look starts as the thing is; it is opened, and the rest closed. */
+    private void look(RadarBook.Entry e, String when) {
+        RadarXml.Node n = plus.book.add(e, when, null, null);
+        plus.changed(true);
+        part(e.n, id(n));
+    }
+
     private int editor(GOut g, final RadarBook.Entry e, int y) {
         final RadarXml.Node n = e.n;
-        final String id = "e" + n.hashCode();
-        boolean people = e.fits("gfx/borka/body");
-        int h = people ? 278 : 244, shown = 0;
+        if (partof != n)
+            part(n, "");
+        final boolean people = e.fits("gfx/borka/body"), mine = full || part.isEmpty();
+        int body = 4 * 34 + 4, h = 8 + 34 + (mine ? body + (people ? 34 : 0) : 26) + 24 + 40 + 30, shown = 0;
         for (RadarBook.State k : e.states)
-            h += k.mute() && k.when().startsWith("kingroup:") ? 0 : opened.equals("more" + k.n.hashCode()) ? 104 : 32;
-        box(g, 4, y, sz.x - NAV - 18, h, new Color(0x1e262e));
-        int x = PAD + 6;
-        y += 8;
-        say(g, small, "Name", DIM, x, y + 13);
-        field(g, id + "text", x + 52, y, 200, e.text() == null ? "" : e.text(), e.title(), new Put() {
-            public void to(String s) {
-                /* "Hut, claimed" goes with "Hut" */
-                String was = e.title();
-                for (RadarBook.State k : e.states)
-                    if (!s.isEmpty() && k.n.get("text") != null && k.n.get("text").startsWith(was + ","))
-                        plus.book.set(k.n, "text", s + k.n.get("text").substring(was.length()));
-                put(n, "text", s);
+            if (!aside(k)) {
+                h += full || part.equals(id(k.n)) ? 34 + body + 12 : 32;
+                shown++;
             }
-        });
-        say(g, small, "Group", DIM, x + 270, y + 13);
+        box(g, 4, y, sz.x - NAV - 18, h, new Color(0x1e262e));
+        int x = PAD + 6, right = x + wide() - 12;
+        y += 8;
+        named(g, n, e, null, x, y);
+        say(g, small, "Group", DIM, x + 236, y + 13);
         List<Pick> gs = new ArrayList<Pick>();
         for (final RadarBook.Group r : plus.book.groups)
             gs.add(new Pick(r.name(), null, new Runnable() {
@@ -888,48 +928,38 @@ final class RadarWindow extends Widget {
                     }
                 }
             }));
-        choice(g, e.g.name(), x + 316, y, wide() - 328, gs);
-        y += 34;
-        say(g, small, "Looks", DIM, x, y + 13);
-        shapes(g, e.shape(), e.color(), x + 52, y, attr(n, "shape"));
-        colour(g, e.color(), x + 228, y, "As the group", attr(n, "color"));
-        field(g, id + "hex", x + 274, y, 76, RadarBook.hex(e.color()), "#", new Put() { public void to(String s) { if (RadarBook.color(s) != null) put(n, "color", RadarBook.hex(RadarBook.color(s))); } });
-        say(g, small, "Game's picture", DIM, x + 366, y + 13);
-        toggle(g, e.icon(), x + 460, y + 3, "Shows the game's own small picture instead, where there is one", new Runnable() {
-            public void run() { put(n, "showicon", e.icon() == e.g.icon() ? e.g.icon() ? "false" : "true" : null); }
+        choice(g, e.g.name(), x + 280, y, 156, gs);
+        String t = full ? "Show less" : "Show more";
+        button(g, t, right - wide(small, t) - 24, y, false, TEXT, new Runnable() {
+            public void run() {
+                full = !full;
+                part = "";
+            }
         });
         y += 34;
-        y = extras(g, null, e, n, x, y) + 6;
-        if (people) {
-            kinsounds(g, e, x, y - 6);
-            y += 34;
-        }
-        for (RadarBook.State k : e.states)
-            if (!k.mute() || !k.when().startsWith("kingroup:"))
-                shown++;
-        say(g, small, shown == 0 ? "It looks the same whatever happens to it." : "It looks different when it is:", DIM, x, y + 8);
-        y += 22;
-        for (int i = 0; i < e.states.size(); i++) {
-            RadarBook.State k = e.states.get(i);
-            if (k.mute() && k.when().startsWith("kingroup:"))
-                continue;
-            state(g, e, k, id + "s" + i, x, y);
-            y += 32;
-            if (opened.equals("more" + k.n.hashCode()))
-                y = extras(g, k, e, k.n, x + 14, y) + 4;
-        }
-        List<Pick> l = whens(e, new Put() {
-            public void to(String s) {
-                /* friends keep their names and colours */
-                boolean kin = s.startsWith("kin");
-                plus.book.add(e, s, kin ? null : called(e, s), kin ? null : new Color(PALETTE[2 + e.states.size() % 7]));
-                plus.changed(true);
+        if (mine) {
+            y = body(g, null, e, n, x, y);
+            if (people) {
+                kinsounds(g, e, x, y - 4);
+                y += 34;
             }
-        }, false);
-        choice(g, "Add another look", x, y + 4, 150, l);
+        } else {
+            boolean over = zone(x - 6, y - 3, right - x + 6, 26, null, new Runnable() { public void run() { finish(true); part = ""; } });
+            called("its own settings");
+            arrow(g, x, y + 7, over);
+            say(g, small, "How it looks otherwise", over ? TEXT : DIM, x + 18, y + 10);
+            y += 26;
+        }
+        say(g, small, shown == 0 ? "It looks the same whatever happens to it." : "It looks different when it is:", DIM, x, y + 8);
+        y += 24;
+        for (RadarBook.State k : e.states)
+            if (!aside(k))
+                y = full || part.equals(id(k.n)) ? state(g, e, k, x, y, body) : closed(g, e, k, x, y);
+        choice(g, "Add another look", x, y + 4, 150, whens(e, new Put() { public void to(String s) { look(e, s); } }, false));
+        final String id = "e" + n.hashCode();
         final boolean s = sure.equals(id);
-        String t = s ? "Yes, take it off the list" : "Take it off the list";
-        button(g, t, PAD + wide() - wide(small, t) - 30, y + 4, false, s ? RED : DIM, new Runnable() {
+        t = s ? "Yes, take it off the list" : "Take it off the list";
+        button(g, t, right - wide(small, t) - 24, y + 4, false, s ? RED : DIM, new Runnable() {
             public void run() {
                 if (!s) {
                     sure = id;
@@ -946,71 +976,173 @@ final class RadarWindow extends Widget {
         return y + 30;
     }
 
-    private void state(GOut g, final RadarBook.Entry e, final RadarBook.State s, String id, int x, int y) {
-        int w = wide() - 12;
-        choice(g, RadarFacts.say(s.when(), e.match), x, y, 140, whens(e, attr(s.n, "when"), true));
-        if (editing.equals(id + "when"))
-            field(g, id + "when", x, y, 140, s.when(), "lit,!damaged", attr(s.n, "when"));
-        field(g, id + "text", x + 146, y, w - 146 - 262, s.n.get("text") == null ? "" : s.n.get("text"), e.title(), attr(s.n, "text"));
-        int r = x + w - 256;
-        colour(g, s.color(), r, y, "As it is otherwise", attr(s.n, "color"));
-        List<Pick> l = new ArrayList<Pick>();
-        for (final String k : RadarBook.SHAPES)
-            l.add(new Pick(k.equals("up") ? "Triangle" : k.equals("down") ? "Triangle, down" : Character.toUpperCase(k.charAt(0)) + k.substring(1), null, new Runnable() { public void run() { put(s.n, "shape", k); } }));
-        l.add(new Pick("As it is otherwise", null, new Runnable() { public void run() { put(s.n, "shape", null); } }));
-        String k = s.shape();
-        choice(g, k.equals("up") || k.equals("down") ? "Triangle" : Character.toUpperCase(k.charAt(0)) + k.substring(1), r + 46, y, 92, l);
-        toggle(g, s.show(), r + 146, y + 3, s.show() ? "Shown on the map when it is so" : "Not shown when it is so", new Runnable() {
+    private static Tex right;
+
+    private void arrow(GOut g, int x, int y, boolean over) {
+        if (right == null)
+            right = picture(7, 10, new Pen() { public void draw(Graphics2D g) { g.drawLine(1, 1, 5, 5); g.drawLine(5, 5, 1, 9); } });
+        g.chcolor(over ? TEXT : DIM);
+        g.image(right, new Coord(x + 2, y - 2));
+        g.chcolor();
+    }
+
+    private void named(GOut g, final RadarXml.Node n, final RadarBook.Entry e, final RadarBook.State s, int x, int y) {
+        say(g, small, "Name", DIM, x, y + 13);
+        String own = n.get("text");
+        field(g, (s == null ? "e" : "s") + n.hashCode() + "text", x + 44, y, 180, own == null ? "" : own, e.title(), new Put() {
+            public void to(String t) {
+                /* "Hut, claimed" goes with "Hut" */
+                String was = e.title();
+                if (s == null)
+                    for (RadarBook.State k : e.states)
+                        if (!t.isEmpty() && k.n.get("text") != null && k.n.get("text").startsWith(was + ","))
+                            plus.book.set(k.n, "text", t + k.n.get("text").substring(was.length()));
+                put(n, "text", t);
+            }
+        });
+    }
+
+    /** One of its looks in a line; a click opens it, and closes what else is open. */
+    private int closed(GOut g, final RadarBook.Entry e, final RadarBook.State s, int x, int y) {
+        int right = x + wide() - 12;
+        final String id = id(s.n);
+        boolean over = zone(x - 6, y, right - x - 72, 30, null, new Runnable() { public void run() { finish(true); part = id; } });
+        called("look " + s.when());
+        if (over)
+            box(g, x - 6, y, right - x + 6, 30, LIFT);
+        arrow(g, x, y + 12, over);
+        sample(g, s, e, s.show(), x + 18, y + 5);
+        String t = cap(RadarFacts.say(s.when(), e.match)), own = s.n.get("text");
+        int w = say(g, small, fit(small, t, 230), s.show() ? TEXT : DIM, x + 48, y + 15);
+        if (own != null && !own.equals(e.title()))
+            say(g, small, fit(small, own, right - 90 - (x + 64 + w)), FAINT, x + 64 + w, y + 15);
+        ends(g, e, s, right, y + 2);
+        return y + 32;
+    }
+
+    /** Shown or not, and the cross. */
+    private void ends(GOut g, final RadarBook.Entry e, final RadarBook.State s, int right, int y) {
+        toggle(g, s.show(), right - 72, y + 3, s.show() ? "Shown on the map when it is so" : "Not shown when it is so", new Runnable() {
             public void run() { put(s.n, "show", !s.show() == e.show() ? null : s.show() ? "false" : "true"); }
         });
-        final String mid = "more" + s.n.hashCode();
-        boolean on = opened.equals(mid), at = zone(r + 188, y, 30, 26, on ? "Less" : "Size, border, picture, dot and sound of this look", new Runnable() { public void run() { opened = opened.equals(mid) ? "" : mid; } });
-        frame(g, r + 190, y, 26, 26, on ? DEEP : at ? LIFT : BACK, on ? TEAL : EDGE);
-        for (int i = 0; i < 3; i++)
-            box(g, r + 197 + i * 5, y + 12, 2, 2, on || at ? TEXT : DIM);
-        boolean over = zone(r + 220, y, 30, 26, "Take this look away", new Runnable() {
+        boolean over = zone(right - 26, y, 26, 26, "Take this look away", new Runnable() {
             public void run() {
+                if (part.equals(id(s.n)))
+                    part = "";
                 plus.book.remove(s.n);
                 plus.changed(true);
             }
         });
         g.chcolor(over ? RED : FAINT);
-        g.image(cross(), new Coord(r + 229, y + 7));
+        g.image(cross(), new Coord(right - 19, y + 7));
         g.chcolor();
     }
 
-    /* ---- size, border, picture, dot, sound ---- */
+    /** One of its looks with all there is to set: the same as for the thing, but for when it is so in place of the group. */
+    private int state(GOut g, final RadarBook.Entry e, final RadarBook.State s, int x, int y, int body) {
+        int right = x + wide() - 12;
+        box(g, 4, y - 2, sz.x - NAV - 18, 34 + body + 8, new Color(0x232d36));
+        box(g, 4, y - 2, 3, 34 + body + 8, TEAL);
+        y += 2;
+        named(g, s.n, e, s, x, y);
+        say(g, small, "When", DIM, x + 236, y + 13);
+        choice(g, cap(RadarFacts.say(s.when(), e.match)), x + 280, y, 156, whens(e, attr(s.n, "when"), true));
+        ends(g, e, s, right, y);
+        return body(g, s, e, s.n, x, y + 34) + 10;
+    }
 
-    private static String cap(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
-
-    /** Size, border and sound in a row: for a group (no thing), a thing or one of its looks. */
-    private void more(GOut g, final RadarXml.Node n, RadarBook.State s0, RadarBook.Entry e, String inherit, int x, int y) {
-        String as = inherit == null ? "As in the settings" : inherit;
-        String size = now(n, s0, e, "size");
-        List<Pick> l = new ArrayList<Pick>();
-        l.add(new Pick(as, null, new Runnable() { public void run() { put(n, "size", null); } }));
-        for (final String s : RadarPics.SIZES)
-            l.add(new Pick(cap(s), null, new Runnable() { public void run() { put(n, "size", s); } }));
-        say(g, small, "Size", DIM, x, y + 13);
-        choice(g, size == null ? "Default" : cap(size), x + 30, y, 92, l);
-        border(g, n, now(n, s0, e, "border"), inherit == null ? "None" : inherit, x + 134, y);
-        sound(g, n, now(n, s0, e, "sound"), inherit == null ? "None" : inherit, x + 238, y, 128);
-        if (e == null)
-            return;
-        say(g, small, "Layer", DIM, x + 422, y + 13);
-        String order = now(n, s0, e, "order");
-        field(g, "order" + n.hashCode(), x + 458, y, 46, order == null ? "" : order, "0", new Put() {
-            public void to(String s) {
-                if (s.isEmpty() || s.matches("-?\\d{1,4}"))
-                    put(n, "order", s);
+    /** Four rows: for a thing, or one of its looks. */
+    private int body(GOut g, final RadarBook.State s, final RadarBook.Entry e, final RadarXml.Node n, int x, int y) {
+        String as = s == null ? "As the group" : "As it is otherwise";
+        final String shape = s == null ? e.shape() : s.shape();
+        Color c = s == null ? e.color() : s.color();
+        say(g, small, "Looks", DIM, x, y + 13);
+        shapes(g, shape, c, x + 44, y, new Put() { public void to(String v) { put(n, "shape", s != null && v.equals(e.shape()) ? null : v); } });
+        colour(g, c, x + 220, y, as, attr(n, "color"));
+        field(g, (s == null ? "e" : "s") + n.hashCode() + "hex", x + 266, y, 76, RadarBook.hex(c), "#", new Put() { public void to(String v) { if (RadarBook.color(v) != null) put(n, "color", RadarBook.hex(RadarBook.color(v))); } });
+        say(g, small, "Layer", DIM, x + 360, y + 13);
+        String order = RadarBook.of(s, e, "order");
+        field(g, "order" + n.hashCode(), x + 398, y, 50, order == null ? "" : order, "0", new Put() {
+            public void to(String v) {
+                if (v.isEmpty() || v.matches("-?\\d{1,4}"))
+                    put(n, "order", v);
             }
         });
         if (made != null)
             made.tip = "Where icons are in the same place, the higher number is on top";
+        y += 34;
+        size(g, n, RadarBook.of(s, e, "size"), as, x, y);
+        border(g, n, RadarBook.of(s, e, "border"), as, x + 150, y);
+        String fr = RadarBook.or(RadarBook.of(s, e, "frame"), "outline");
+        List<Pick> l = new ArrayList<Pick>();
+        for (final String f : RadarPics.FRAMES)
+            l.add(new Pick(f.equals("outline") ? "Border follows it" : "In a " + f, null, new Runnable() { public void run() { put(n, "frame", f.equals("outline") && s == null && e.g.n.get("frame") == null ? null : f); } }));
+        choice(g, fr.equals("outline") ? "Border follows it" : "In a " + fr, x + 246, y, 150, l);
+        y += 34;
+        final String icon = RadarBook.of(s, e, "icon");
+        say(g, small, "Picture", DIM, x, y + 13);
+        boolean over = zone(x + 48, y, 34, 26, "Choose a picture of the game", new Runnable() {
+            public void run() {
+                finish(true);
+                pictures = n;
+                picturesof = s == null ? e.title() : RadarBook.or(s.n.get("text"), e.title());
+                back = scroll;
+                tab = "pictures";
+                search = "";
+                scroll = 0;
+            }
+        });
+        called("picture" + n.hashCode());
+        frame(g, x + 48, y, 34, 26, icon != null ? MAP : over ? LIFT : BOX, over ? DIM : EDGE);
+        if (icon == null || !thumb(g, icon, x + 55, y + 3, 20))
+            say(g, small, "\u2026", DIM, x + 60, y + 11);
+        flip(g, "Game's picture", "The game's own small picture or the one you chose, where there is one", s == null ? e.icon() : s.icon(), x + 100, y, new Put() {
+            public void to(String v) { put(n, "showicon", (v != null) == (s == null ? e.g.icon() : e.icon()) ? null : v != null ? "true" : "false"); }
+        });
+        flip(g, "Small dot on the picture", "Its shape and colour, small, in the corner of the picture", "true".equals(RadarBook.of(s, e, "dot")), x + 270, y, yes(s, e, n, "dot"));
+        y += 34;
+        final String now = RadarBook.of(s, e, "sound"), v = RadarBook.of(s, e, "volume");
+        sound(g, n, now, as, x, y, 140);
+        final String above = s == null ? e.g.n.get("volume") : RadarBook.of(null, e, "volume");
+        slider(g, "volume" + n.hashCode(), x + 204, y, 100, RadarBook.number(v, 100), 0, 200, 5, "How loud this one is", new Put() {
+            public void to(String t) {
+                put(n, "volume", t.equals(RadarBook.or(above, "100")) ? null : t);
+                if (now != null && !now.equals("none"))
+                    RadarSound.play(now, RadarBook.number(t, 100));
+            }
+        }, "%");
+        flip(g, "Blink when near", "Blinks on the map while you are within " + RadarPlus.reach() + " tiles of it", "true".equals(RadarBook.of(s, e, "blink")), x + 368, y, yes(s, e, n, "blink"));
+        return y + 38;
     }
 
-    /** What counts: its own, or what it has from above. */
-    private static String now(RadarXml.Node n, RadarBook.State s, RadarBook.Entry e, String k) { return e == null ? n.get(k) : RadarBook.of(s, e, k); }
+    /** On or off; what has it from above says "false" of its own. */
+    private Put yes(final RadarBook.State s, final RadarBook.Entry e, final RadarXml.Node n, final String k) {
+        return new Put() {
+            public void to(String v) {
+                boolean above = "true".equals(s == null ? e.g.n.get(k) : RadarBook.of(null, e, k));
+                put(n, k, (v != null) == above ? null : v != null ? "true" : "false");
+            }
+        };
+    }
+
+    private void flip(GOut g, String s, String tip, final boolean on, int x, int y, final Put p) {
+        int w = say(g, small, s, DIM, x, y + 13);
+        toggle(g, on, x + w + 10, y + 3, tip, new Runnable() { public void run() { p.to(on ? null : "true"); } });
+        called(s);
+    }
+
+    /* ---- size, border, sound ---- */
+
+    private static String cap(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+
+    private void size(GOut g, final RadarXml.Node n, String now, String inherit, int x, int y) {
+        List<Pick> l = new ArrayList<Pick>();
+        l.add(new Pick(inherit, null, new Runnable() { public void run() { put(n, "size", null); } }));
+        for (final String s : RadarPics.SIZES)
+            l.add(new Pick(cap(s), null, new Runnable() { public void run() { put(n, "size", s); } }));
+        say(g, small, "Size", DIM, x, y + 13);
+        choice(g, now == null ? "Default" : cap(now), x + 30, y, 100, l);
+    }
 
     private void border(GOut g, final RadarXml.Node n, String is, String inherit, final int x, final int y) {
         say(g, small, "Border", DIM, x, y + 13);
@@ -1043,7 +1175,7 @@ final class RadarWindow extends Widget {
             public void run() {
                 finish(true);
                 heard = p;
-                hearing = now;
+                hearing = before = now;
                 back = scroll;
                 tab = "sounds";
                 search = "";
@@ -1062,19 +1194,32 @@ final class RadarWindow extends Widget {
     /* ---- the game's sounds ---- */
 
     private Put heard;
-    private String hearing;
+    private String hearing, before;
 
-    private int sounds(GOut g, int y) {
-        say(g, name, "Click a sound to hear it and use it", TEXT, PAD, y + 15);
-        button(g, "Done", PAD + wide() - 60, y + 2, true, TEAL, new Runnable() {
+    private void back() {
+        finish(true);
+        tab = "list";
+        search = "";
+        scroll = back;
+    }
+
+    private void soundbar(GOut g) {
+        say(g, name, hearing == null || hearing.equals("none") ? "Click a sound to hear it" : fit(name, RadarSound.called(hearing), wide() - 160), TEXT, PAD, 17);
+        int w = wide(small, "Done") + 24;
+        button(g, "Done", PAD + wide() - w, 4, true, TEAL, new Runnable() {
             public void run() {
-                finish(true);
-                tab = "list";
-                search = "";
-                scroll = back;
+                if (hearing != null && !hearing.equals(before))
+                    heard.to(hearing);
+                back();
             }
         });
-        y += 40;
+        button(g, "Back", PAD + wide() - w - 8 - wide(small, "Back") - 24, 4, false, TEXT, new Runnable() { public void run() { back(); } });
+        if (made != null)
+            made.tip = "Leaves the sound as it was";
+        box(g, PAD, BAR - 1, wide(), 1, EDGE);
+    }
+
+    private int sounds(GOut g, int y) {
         String q = search.trim().toLowerCase(Locale.ROOT);
         int n = 0;
         for (final String[] s : RadarSound.all()) {
@@ -1085,7 +1230,6 @@ final class RadarWindow extends Widget {
                 boolean on = s[0].equals(hearing), over = zone(4, y, sz.x - NAV - 18, 30, null, new Runnable() {
                     public void run() {
                         hearing = s[0];
-                        heard.to(s[0]);
                         RadarSound.play(s[0]);
                     }
                 });
@@ -1106,7 +1250,6 @@ final class RadarWindow extends Widget {
                 button(g, "Use " + fit(small, own, 300), PAD, y + 38, true, TEAL, new Runnable() {
                     public void run() {
                         hearing = own;
-                        heard.to(own);
                         RadarSound.play(own);
                     }
                 });
@@ -1151,47 +1294,10 @@ final class RadarWindow extends Widget {
         }
     }
 
-    /** Two rows, for a thing or one of its looks. */
-    private int extras(GOut g, final RadarBook.State s, final RadarBook.Entry e, final RadarXml.Node n, int x, int y) {
-        String as = s == null ? "As the group" : "As it is otherwise";
-        more(g, n, s, e, as, x, y);
-        y += 34;
-        final String icon = RadarBook.of(s, e, "icon");
-        say(g, small, "Picture", DIM, x, y + 13);
-        boolean over = zone(x + 52, y, 34, 26, "Choose a picture of the game", new Runnable() {
-            public void run() {
-                finish(true);
-                pictures = n;
-                picturesof = s == null ? e.title() : RadarBook.or(s.n.get("text"), e.title());
-                back = scroll;
-                tab = "pictures";
-                search = "";
-                scroll = 0;
-            }
-        });
-        called("picture" + n.hashCode());
-        frame(g, x + 52, y, 34, 26, icon != null ? MAP : over ? LIFT : BOX, over ? DIM : EDGE);
-        if (icon == null || !thumb(g, icon, x + 59, y + 3, 20))
-            say(g, small, "\u2026", DIM, x + 64, y + 11);
-        String fr = RadarBook.or(RadarBook.of(s, e, "frame"), "outline");
-        List<Pick> l = new ArrayList<Pick>();
-        for (final String f : RadarPics.FRAMES)
-            l.add(new Pick(f.equals("outline") ? "Border follows it" : "In a " + f, null, new Runnable() { public void run() { put(n, "frame", f.equals("outline") && s == null && e.g.n.get("frame") == null ? null : f); } }));
-        choice(g, fr.equals("outline") ? "Border follows it" : "In a " + fr, x + 94, y, 140, l);
-        /* the dot */
-        String d = RadarBook.of(s, e, "dot");
-        final boolean many = s != null || !e.states.isEmpty(), dot = d == null ? many : d.equals("true");
-        int w = say(g, small, "Small dot on the picture", DIM, x + 250, y + 13);
-        toggle(g, dot, x + 260 + w, y + 3, dot ? "Off: only the picture" : "On: the shape and colour in the corner of the picture", new Runnable() {
-            public void run() { put(n, "dot", dot ? "false" : s == null && many ? null : "true"); }
-        });
-        return y + 34;
-    }
-
     /** How it is on the map, in the middle of a square of 20: the picture if one was chosen, else the shape. */
     private void sample(GOut g, RadarBook.State s, RadarBook.Entry e, boolean show, int x, int y) {
         Color c = s == null ? e.color() : s.color(), b = RadarBook.color(RadarBook.of(s, e, "border"));
-        String icon = e.icon() ? RadarBook.of(s, e, "icon") : null, shape = s == null ? e.shape() : s.shape();
+        String icon = (s == null ? e.icon() : s.icon()) ? RadarBook.of(s, e, "icon") : null, shape = s == null ? e.shape() : s.shape();
         if (icon != null && show)
             try {
                 Tex t = RadarPics.picture(icon, b, RadarBook.or(RadarBook.of(s, e, "frame"), "outline"), 0.9);
@@ -1236,8 +1342,14 @@ final class RadarWindow extends Widget {
                 for (RadarBook.Entry k : r.entries)
                     if (k.n == pictures || k.n.kids.contains(pictures))
                         e = k;
-            if (res != null && e != null && !e.icon())
-                put(e.n, "showicon", "true");
+            if (res != null && e != null) {
+                boolean on = e.icon();
+                for (RadarBook.State k : e.states)
+                    if (k.n == pictures)
+                        on = k.icon();
+                if (!on)
+                    put(pictures, "showicon", "true");
+            }
         }
         pictures = null;
         tab = "list";
@@ -1245,18 +1357,15 @@ final class RadarWindow extends Widget {
         scroll = back;
     }
 
+    private void picturebar(GOut g) {
+        say(g, name, "Picture for " + fit(name, picturesof, 220), TEXT, PAD, 17);
+        int w = wide(small, "None") + 24;
+        button(g, "None", PAD + wide() - w, 4, false, TEXT, new Runnable() { public void run() { finish(true); picked(null); } });
+        button(g, "Back", PAD + wide() - w - 8 - wide(small, "Back") - 24, 4, false, TEXT, new Runnable() { public void run() { back(); } });
+        box(g, PAD, BAR - 1, wide(), 1, EDGE);
+    }
+
     private int pictures(GOut g, int y) {
-        int w = say(g, name, "Picture for " + fit(name, picturesof, 220), TEXT, PAD, y + 15);
-        button(g, "None", PAD + wide() - 130, y + 2, false, TEXT, new Runnable() { public void run() { picked(null); } });
-        button(g, "Back", PAD + wide() - 60, y + 2, false, TEXT, new Runnable() {
-            public void run() {
-                finish(true);
-                tab = "list";
-                search = "";
-                scroll = back;
-            }
-        });
-        y += 40;
         String q = search.trim().toLowerCase(Locale.ROOT);
         String now = pictures == null ? null : pictures.get("icon");
         int cell = 46, across = Math.max(1, wide() / cell), n = 0;
@@ -1300,49 +1409,65 @@ final class RadarWindow extends Widget {
         say(g, small, "Groups and things can have a size of their own.", DIM, PAD, y + 36);
         y += 66;
         say(g, name, "Sounds", TEXT, PAD, y + 13);
-        slider(g, PAD + wide() - 220, y);
+        slider(g, "volume", PAD + wide() - 220, y, 160, RadarSound.volume(), 0, 200, 5, "How loud the sounds are", new Put() {
+            public void to(String s) {
+                RadarPlus.set("volume", s);
+                RadarSound.play("Chime");
+            }
+        }, "%");
         say(g, small, "Give a thing a sound where you change its looks. It rings when one comes into view.", DIM, PAD, y + 36);
         y += 66;
         say(g, name, "Ring for what is already there when you log in", TEXT, PAD, y + 13);
         final boolean login = RadarPlus.setting("atlogin", "off").equals("on");
         toggle(g, login, PAD + wide() - 36, y + 3, login ? "On: also for players who are there when you log in" : "Off: quiet until you have been in the world for a few seconds", new Runnable() { public void run() { RadarPlus.set("atlogin", login ? "off" : "on"); } });
         y += 44;
-        say(g, name, "Alt+click in the world adds to the radar", TEXT, PAD, y + 13);
-        final boolean alt = !RadarPlus.setting("alt", "on").equals("off");
-        toggle(g, alt, PAD + wide() - 36, y + 3, "Off: Alt+click points things out in the chat again, as the client does", new Runnable() { public void run() { RadarPlus.set("alt", alt ? "off" : "on"); } });
-        return y + 50;
+        say(g, name, "How near is near, for what blinks then", TEXT, PAD, y + 13);
+        slider(g, "reach", PAD + wide() - 220, y, 160, RadarPlus.reach(), 3, 60, 1, "In tiles", new Put() { public void to(String s) { RadarPlus.set("reach", s); } }, " tiles");
+        y += 44;
+        y = option(g, y, "alt", true, "Alt+click adds to the radar", "In the world and on the little map. With both off, Alt+click is the client's own again.");
+        y = option(g, y, "altopen", false, "Alt+click opens the settings of what you click", "For what is on your list; what isn't is added first, if that is on.");
+        y = option(g, y, "addlook", false, "Pointing at something adds a look for its state", "If it is on your list already and has no look for that yet: a lit kiln, an empty drying frame\u2026");
+        return y;
     }
 
-    private int loud = -1;
+    private int option(GOut g, int y, final String key, boolean or, String s, String more) {
+        final boolean on = RadarPlus.setting(key, or ? "on" : "off").equals("on");
+        say(g, name, s, TEXT, PAD, y + 13);
+        toggle(g, on, PAD + wide() - 36, y + 3, on ? "On" : "Off", new Runnable() { public void run() { RadarPlus.set(key, on ? "off" : "on"); } });
+        called("option " + key);
+        say(g, small, more, DIM, PAD, y + 35);
+        return y + 58;
+    }
 
-    /** How loud, from nothing to twice as loud as usual. */
-    private void slider(GOut g, int x, int y) {
-        final int w = 160, left = org.x + x;
-        if (sliding == null)
-            loud = RadarSound.volume();
-        boolean over = zone(x - 8, y, w + 16, 26, "How loud the sounds are", new Runnable() {
+    /** Which slider is held, and where it is. */
+    private String slid = "";
+    private int slidat;
+    private Put sliddone;
+
+    private void slider(GOut g, final String id, int x, int y, final int w, int now, final int least, final int most, final int step, String tip, final Put done, String unit) {
+        final int left = org.x + x;
+        boolean held = slid.equals(id), over = zone(x - 8, y, w + 16, 26, tip, new Runnable() {
             public void run() {
-                sliding = new Runnable() { public void run() { loud = Math.max(0, Math.min(200, Math.round((mouse.x - left) * 40f / w) * 5)); } };
+                slid = id;
+                sliddone = done;
+                sliding = new Runnable() { public void run() { slidat = Math.max(least, Math.min(most, least + Math.round((mouse.x - left) * (float) (most - least) / w / step) * step)); } };
                 sliding.run();
                 ui.grabmouse(RadarWindow.this);
             }
         });
-        called("volume");
-        int at = loud * w / 200;
+        called(id);
+        if (held)
+            now = slidat;
+        int at = (Math.max(least, Math.min(most, now)) - least) * w / (most - least);
         box(g, x, y + 11, w, 4, EDGE);
         box(g, x, y + 11, at, 4, TEAL);
         /* as loud as usual */
-        box(g, x + w / 2, y + 8, 1, 10, FAINT);
-        g.chcolor(over || sliding != null ? TEXT : DIM);
+        if (unit.equals("%"))
+            box(g, x + w / 2, y + 8, 1, 10, FAINT);
+        g.chcolor(over || held ? TEXT : DIM);
         g.image(knob(), new Coord(x + at - 8, y + 5));
         g.chcolor();
-        say(g, small, loud == 0 ? "Off" : loud + "%", TEXT, x + w + 16, y + 13);
-    }
-
-    /** "Kiln, lit"; but not "Player, player", nor "Player, NPC". */
-    private static String called(RadarBook.Entry e, String when) {
-        String s = RadarFacts.say(when, e.match), t = Character.toUpperCase(s.charAt(0)) + s.substring(1);
-        return e.fits("gfx/borka/body") || s.equalsIgnoreCase(e.title()) ? t : e.title() + ", " + s;
+        say(g, small, now == 0 ? "Off" : now + unit, TEXT, x + w + 14, y + 13);
     }
 
     /** What it can be: what is usual for its kind, what some near you are, and one's own words. */
@@ -1350,7 +1475,7 @@ final class RadarWindow extends Widget {
         List<String> l = new ArrayList<String>();
         boolean person = e.fits("gfx/borka/body"), lean = e.match.contains("leanto");
         RadarFacts.Kind kind = RadarFacts.kind(e.match);
-        String[] usual = person ? new String[] {"npc", "mannequin", "player", "stranger", "kin", "villager", "moving", "still"}
+        String[] usual = person ? new String[] {"player", "stranger", "kin", "villager", "npc", "dead", "moving", "still"}
             : lean ? new String[] {"claimed", "unclaimed", "damaged"} : RadarFacts.orchard(e.match) ? new String[] {"fruit", "!fruit", "blossom"} : usual(kind);
         if (usual == null)
             usual = new String[] {"lit", "unlit", "damaged", "extras", "bare"};
@@ -1383,6 +1508,7 @@ final class RadarWindow extends Widget {
         case BRAZIER: return new String[] {"empty", "filled", "lit", "damaged"};
         case BIN: return new String[] {"empty", "filled", "full", "damaged"};
         case GATE: case DOOR: return new String[] {"open", "closed", "damaged"};
+        case POT: return new String[] {"planted", "planted,!water", "soil,!planted", "!soil", "water", "!water", "damaged"};
         case FIELD: return new String[] {"ripe", "planted", "empty"};
         default: return null;
         }
@@ -1392,7 +1518,7 @@ final class RadarWindow extends Widget {
         int right = PAD + wide();
         if (e != null) {
             button(g, "Edit", right - wide(small, "Edit") - 24, y + 7, false, TEXT, new Runnable() {
-                public void run() { go(e); }
+                public void run() { go(e, null); }
             });
             return;
         }
@@ -1405,6 +1531,7 @@ final class RadarWindow extends Widget {
                         plus.book.set(n, "show", "true");
                     plus.changed(true);
                     opened = "";
+                    added = n;
                 }
             }));
         final int w = wide(small, "Add to\u2026") + 24;
@@ -1436,7 +1563,7 @@ final class RadarWindow extends Widget {
         int n = 0;
         if (q.isEmpty()) {
             final boolean alt = !RadarPlus.setting("alt", "on").equals("off");
-            int w = say(g, small, "Alt+click in the world adds it too", TEXT, PAD, y + 15);
+            int w = say(g, small, "Alt+click adds it too", TEXT, PAD, y + 15);
             toggle(g, alt, PAD + w + 12, y + 5, "Off: Alt+click points things out in the chat again, as the client does", new Runnable() { public void run() { RadarPlus.set("alt", alt ? "off" : "on"); } });
             List<Pick> gs = new ArrayList<Pick>();
             if (plus.book.group(RadarPlus.FINDS) == null)
@@ -1476,12 +1603,15 @@ final class RadarWindow extends Widget {
                         int bw = wide(small, b) + 16;
                         boolean o = zone(PAD + wide() - bw, y, bw, 26, null, new Runnable() {
                             public void run() {
-                                plus.book.add(f, s.getKey(), called(f, s.getKey()), new Color(PALETTE[2 + f.states.size() % 7]));
-                                plus.changed(true);
-                                chosen = plus.book.of(f.n) == null ? null : f.n;
-                                group = f.g.name();
-                                search = "";
-                                tab = "list";
+                                RadarXml.Node had = null;
+                                for (RadarBook.State k : f.states)
+                                    if (k.when().equals(s.getKey()))
+                                        had = k.n;
+                                if (had == null)
+                                    look(f, s.getKey());
+                                String at = had == null ? part : id(had);
+                                go(plus.book.of(f.n), null);
+                                part = at;
                             }
                         });
                         say(g, small, b, o ? TEXT : TEAL, PAD + wide() - bw + 8, y + 13);
@@ -1513,41 +1643,86 @@ final class RadarWindow extends Widget {
         return known = l;
     }
 
-    private int names(GOut g, int y) {
-        String q = search.trim().toLowerCase(Locale.ROOT);
-        int n = 0;
-        for (String s : known()) {
-            if (!q.isEmpty() && !hit(q, s))
-                continue;
-            if (n++ >= 60)
-                continue;
-            RadarBook.Entry e = plus.book.own(s.replace("/.+", "/any"));
-            if (e != null)
-                dot(g, e.shape(), e.show() ? e.color() : FAINT, PAD, y + 10);
-            int w = say(g, name, fit(name, e == null ? pretty(s) : e.title(), 220), e == null ? TEXT : DIM, PAD + 30, y + ROW / 2);
-            say(g, small, fit(small, s, wide() - 340), FAINT, PAD + 30 + Math.max(w + 16, 190), y + ROW / 2);
-            addable(g, s, pretty(s), y, e);
-            y += ROW;
+    private static final int PAGE = 50;
+    private int page;
+    /** What isn't on the list yet and fits the search; worked out when either changes. */
+    private List<String> open1 = new ArrayList<String>();
+    private int had, foundturn = -1;
+    private String foundfor;
+
+    private void find(String q) {
+        if (q.equals(foundfor) && foundturn == plus.book.turn)
+            return;
+        foundfor = q;
+        foundturn = plus.book.turn;
+        open1 = new ArrayList<String>();
+        had = 0;
+        for (String s : known())
+            if (q.isEmpty() || hit(q, s))
+                if (plus.book.own(s.replace("/.+", "/any")) == null)
+                    open1.add(s);
+                else
+                    had++;
+    }
+
+    private void namebar(GOut g) {
+        find(search.trim().toLowerCase(Locale.ROOT));
+        int n = open1.size(), pages = Math.max(1, (n + PAGE - 1) / PAGE);
+        page = Math.max(0, Math.min(page, pages - 1));
+        int x = PAD + say(g, small, n == 0 ? "Nothing to add" : (page * PAGE + 1) + " to " + Math.min(n, (page + 1) * PAGE) + " of " + n, TEXT, PAD, 17) + 14;
+        if (had > 0) {
+            String t = had + " on your list already";
+            boolean over = !search.trim().isEmpty() && zone(x - 4, 4, wide(small, t) + 8, 26, "Show them", new Runnable() { public void run() { finish(true); tab = "list"; scroll = 0; } });
+            say(g, small, t, over ? TEXT : FAINT, x, 17);
         }
-        if (n > 60) {
-            say(g, small, "And " + (n - 60) + " more. Type a word to find yours.", DIM, PAD, y + 16);
-            y += 30;
+        int w = wide(small, "Next") + 24;
+        final int last = pages - 1;
+        button(g, "Next", PAD + wide() - w, 4, false, page < last ? TEXT : FAINT, new Runnable() { public void run() { if (page < last) { page++; scroll = 0; } } });
+        button(g, "Previous", PAD + wide() - w - 8 - wide(small, "Previous") - 24, 4, false, page > 0 ? TEXT : FAINT, new Runnable() { public void run() { if (page > 0) { page--; scroll = 0; } } });
+        box(g, PAD, BAR - 1, wide(), 1, EDGE);
+    }
+
+    private int names(GOut g, int y) {
+        final RadarBook.Entry a = added == null ? null : plus.book.of(added);
+        if (a != null) {
+            box(g, 4, y, sz.x - NAV - 18, 36, new Color(0x1e262e));
+            say(g, small, fit(small, a.title() + " is in " + a.g.name() + " now.", wide() - 100), TEAL, PAD, y + 18);
+            button(g, "Edit", PAD + wide() - wide(small, "Edit") - 24, y + 5, false, TEXT, new Runnable() { public void run() { go(a, null); } });
+            y += 42;
+        }
+        int n = open1.size();
+        for (int i = page * PAGE; i < Math.min(n, (page + 1) * PAGE); i++) {
+            String s = open1.get(i);
+            if (y > -ROW && y < sz.y) {
+                int w = say(g, name, fit(name, pretty(s), 220), TEXT, PAD + 14, y + ROW / 2);
+                say(g, small, fit(small, s, wide() - 320), FAINT, PAD + 14 + Math.max(w + 16, 190), y + ROW / 2);
+                addable(g, s, pretty(s), y, null);
+            }
+            y += ROW;
         }
         final String own = search.trim();
         if (n == 0) {
-            say(g, name, "Nothing by that name in the game's files.", TEXT, PAD, y + 16);
-            y += 34;
-            if (own.startsWith("gfx/")) {
-                say(g, small, fit(small, own, 300), DIM, PAD, y + 20);
-                addable(g, own, pretty(own), y, null);
-                y += 40;
+            if (had > 0) {
+                say(g, name, own.isEmpty() ? "Everything there is is on your list." : "All of these are on your list already.", TEXT, PAD, y + 16);
+                y += 34;
             } else {
-                say(g, small, "Things from newer files show up under \u201cNear you\u201d. A full name (gfx/\u2026) can be added here too.", DIM, PAD, y + 8);
-                y += 30;
+                say(g, name, "Nothing by that name in the game's files.", TEXT, PAD, y + 16);
+                y += 34;
+                if (own.startsWith("gfx/") && plus.book.own(own) == null) {
+                    say(g, small, fit(small, own, 300), DIM, PAD, y + 20);
+                    addable(g, own, pretty(own), y, null);
+                    y += 40;
+                } else {
+                    say(g, small, "Things from newer files show up under \u201cNear you\u201d. A full name (gfx/\u2026) can be added here too.", DIM, PAD, y + 8);
+                    y += 30;
+                }
             }
         }
         return y + 14;
     }
+
+    /** The last one that was put on the list from there. */
+    private RadarXml.Node added;
 
     /* ---- the mouse ---- */
 
@@ -1600,8 +1775,8 @@ final class RadarWindow extends Widget {
         if (sliding != null && button == 1) {
             sliding = null;
             ui.grabmouse(null);
-            RadarPlus.set("volume", "" + loud);
-            RadarSound.play("Chime");
+            slid = "";
+            sliddone.to("" + slidat);
         }
         if (drag != null && button == 1) {
             drag = null;
@@ -1615,9 +1790,10 @@ final class RadarWindow extends Widget {
         if (menu != null)
             menuscroll += n;
         else if (c.x < NAV)
-            navscroll += n * 28;
+            navscroll = Math.max(0, Math.min(navscroll + n * 28, navlength - (sz.y - 48 - HEAD)));
         else
-            scroll += n * 40;
+            /* it stops dead at the ends */
+            scroll = Math.max(0, Math.min(scroll + n * 40, length - view));
         return true;
     }
 

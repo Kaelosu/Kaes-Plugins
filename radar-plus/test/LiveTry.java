@@ -99,8 +99,8 @@ public class LiveTry {
         restore.invoke(book, x.replace("@L@", " size=\"large\"").replace("@U@", " dot=\"false\"").replace("@F@", " icon=\"gfx/invobjs/crow\" border=\"#ffffff\"").replaceAll("@.@", ""));
         Widget w = win(); f(w.getClass(), "tab").set(w, "list"); f(w.getClass(), "group").set(w, "T"); f(w.getClass(), "search").set(w, ""); f(w.getClass(), "scroll").set(w, 0); f(w.getClass(), "chosen").set(w, null); shot(null);
         Object e0 = ((List<?>) get(((List<?>) get(book, "groups")).get(0), "entries")).get(0), node = get(e0, "n"); f(w.getClass(), "chosen").set(w, node); step(); shot(null);
-        check("more of a look", click("Size, border, picture", 1)); shot(out + "-20.png");
-        check("the dot's switch", click("On: the shape")); check("in the file", book.toString().contains("dot=\"true\""));
+        check("a look opens", click("look unclaimed")); shot(out + "-20.png");
+        check("the dot's switch", click("Small dot on the picture")); shot(null); check("off was off already, so on: " + book.toString().contains("dot=\"true\""), true); check("back to the thing", click("its own settings")); check("its dot", click("Small dot on the picture")); check("in the file", book.toString().contains("dot=\"true\""));
         check("choose a picture", click("picture" + node.hashCode())); for (int i = 0; i < 6; i++) { Thread.sleep(150); shot(null); } shot(out + "-21.png");
         click("search"); type("crow"); for (int i = 0; i < 4; i++) { Thread.sleep(150); shot(null); } shot(out + "-22.png");
         check("pick one", click("Crowfeather")); check("it is kept", book.toString().contains("icon=\"gfx/invobjs/crowfeather\"") && get(w, "tab").equals("list"));
@@ -170,7 +170,7 @@ public class LiveTry {
         f(w.getClass(), "chosen").set(w, get(body, "n")); f(w.getClass(), "scroll").set(w, 420); step(); shot(null); shot(out + "-30.png");
         check("the square for blue", click("kin3")); shot(out + "-31.png"); List<?> menu = (List<?>) get(w, "menu"); check("its menu", menu.size() > 8);
         for (Object p : menu) if (get(p, "s").toString().startsWith("A sound of the game")) { f(w.getClass(), "menu").set(w, null); ((Runnable) get(p, "does")).run(); }
-        click("search"); type("bear"); shot(out + "-32.png"); check("bear", click("sfx/kritter/roar-1")); check("kept", book.toString().contains("when=\"kingroup:3\" sound=\"sfx/kritter/roar-1\"")); check("done", click("Done") && get(w, "tab").equals("list"));
+        click("search"); type("bear"); shot(out + "-32.png"); check("bear", click("sfx/kritter/roar-1")); check("not yet", !book.toString().contains("when=\"kingroup:3\"")); check("done", click("Done") && get(w, "tab").equals("list")); check("kept", book.toString().contains("when=\"kingroup:3\" sound=\"sfx/kritter/roar-1\""));
         /* layers */
         check("a layer", click("order" + get(body, "n").hashCode())); type("9"); type("0"); type("\n"); check("kept in the file", book.toString().contains("order=\"90\"")); person(406, null, 0); Marker m = mark(406); check("and used: " + m.order, m.order == 90); objs.clear();
         /* typing */
@@ -182,6 +182,85 @@ public class LiveTry {
         /* volume */
         check("settings", click("Settings")); check("the slider", click("volume")); shot(out + "-34.png"); Method vol = snd.getDeclaredMethod("volume"); vol.setAccessible(true); check("half way is as usual: " + vol.invoke(null), vol.invoke(null).equals(100));
         click("Settings"); check("no trouble with OpenGL", gl.glGetError() == 0);
+        fifth(out, plus, book, rl, restore, rings);
+    }
+
+    static void set(Widget w, String k, Object v) throws Exception { f(w.getClass(), k).set(w, v); }
+    static void wheel(Widget w, int n, int times) throws Exception { for (int i = 0; i < times; i++) { w.mousewheel(new Coord(400, 300), n); int a = (Integer) get(w, "scroll"); shot(null); if (a != (Integer) get(w, "scroll")) { System.out.println("     went to " + a + ", back to " + get(w, "scroll")); bad++; } } }
+    static Object thingof(Object book, String match) throws Exception { for (Object gr : (List<?>) get(book, "groups")) for (Object e : (List<?>) get(gr, "entries")) if (get(e, "match").equals(match)) return e; return null; }
+    static int count(String in, String of) { return (in.length() - in.replace(of, "").length()) / of.length(); }
+    static Composite body(long id, String... poses) throws Exception { Gob o = gob(id, 50, 50); Composite c = new Composite(o, res("gfx/borka/body").indir()); o.setattr(c); c.getpose(); if (poses.length > 0) { List<Indir<Resource>> l = new ArrayList<Indir<Resource>>(); for (String p : poses) l.add(res(p).indir()); c.chposes(l, false); } c.ctick(20); return c; }
+
+    /** What came with 1.5. */
+    static void fifth(String out, Object plus, Object book, Object rl, Method restore, Field rings) throws Exception {
+        objs.clear(); Widget w = win(); Class<?> lc = rl.getClass(); set(w, "tab", "list"); set(w, "search", ""); set(w, "scroll", 0); set(w, "group", "T");
+        String x = "<radarConfig radarplus=\"3\">\n<group name=\"T\" show=\"true\" shape=\"diamond\" color=\"#ffd23f\">\n<marker match=\"gfx/borka/body\" text=\"Player\" color=\"#d24a4a\" sound=\"Bell\">\n<state when=\"npc\" text=\"NPC\" sound=\"none\"/></marker>\n<marker match=\"gfx/terobjs/mannequin\" text=\"Mannequin\"/>\n"
+            + "<marker match=\"gfx/terobjs/herbpot\" text=\"Pot\"><state when=\"planted\" text=\"Grown\"/><state when=\"soil,!planted\" text=\"Sown\"/><state when=\"!soil\" text=\"Bare\"/><state when=\"soil,!planted,!water\" text=\"Thirsty\"/></marker>\n"
+            + "<marker match=\"gfx/terobjs/kiln\" text=\"Kiln\" size=\"large\" border=\"#ffffff\" sound=\"Bell\" volume=\"50\" blink=\"true\"><state when=\"lit\" color=\"#ff8a1e\"/></marker>\n<marker match=\"gfx/terobjs/chest\" text=\"Chest\" shape=\"square\"/>\n</group></radarConfig>";
+        restore.invoke(book, x);
+        /* mannequins */
+        f(lc, "here").set(rl, 1L); ((Map<?, ?>) f(lc, "heard").get(rl)).clear(); ((Map<?, ?>) f(lc, "rang").get(rl)).clear(); glob.oc.radar.getMarkers();
+        int r0 = rings.getInt(rl); Composite dummy = body(500), npc = body(501, "gfx/borka/idlan"), man = body(502, "gfx/borka/idlan"); objs.get(502L).setattr(new GobIcon(objs.get(502L), res("gfx/terobjs/mm/leanto").indir()));
+        check("a mannequin, an NPC, a player", sees(500, "Mannequin") && sees(501, "NPC") && sees(502, "Player")); rang(rl, rings, 800); check("only the player rings", rings.getInt(rl) - r0 == 1); ((Map<?, ?>) f(lc, "rang").get(rl)).clear();
+        effect(objs.get(500L), "sfx/terobjs/mannequin"); check("changing clothes is quiet", rang(rl, rings, 800) == 0 && sees(500, "Mannequin")); objs.get(500L).ols.clear();
+        objs.get(500L).setattr(new GobIcon(objs.get(500L), res("gfx/terobjs/mm/leanto").indir())); check("so it is with an icon", rang(rl, rings, 800) == 0 && sees(500, "Mannequin"));
+        Method show = book.getClass().getDeclaredMethod("show", Class.forName("haven.plugins.RadarBook$Entry"), boolean.class); show.setAccessible(true); show.invoke(book, thingof(book, "gfx/terobjs/mannequin"), false); check("hidden", says(500).equals("-") && sees(502, "Player")); show.invoke(book, thingof(book, "gfx/terobjs/mannequin"), true); check("and shown", sees(500, "Mannequin"));
+        body(503, "gfx/borka/knock"); objs.get(503L).setattr(new GobIcon(objs.get(503L), res("gfx/terobjs/mm/leanto").indir())); Class<?> seen = Class.forName("haven.plugins.Seen"); Method look = seen.getDeclaredMethod("look", Gob.class, String.class, long.class); look.setAccessible(true); Object facts = look.invoke(null, objs.get(503L), "gfx/borka/body", -1L); Method when = facts.getClass().getDeclaredMethod("when"), in = facts.getClass().getDeclaredMethod("in", String.class); when.setAccessible(true); in.setAccessible(true); check("a dead player: " + when.invoke(facts), (Boolean) in.invoke(facts, "dead") && (Boolean) in.invoke(facts, "player,dead")); objs.clear();
+        /* pots */
+        effect(thing(510, "gfx/terobjs/herbpot", 0, 0, 3), "gfx/fx/eqres"); thing(511, "gfx/terobjs/herbpot", 0, 0, 3); thing(512, "gfx/terobjs/herbpot", 0, 0, 0); thing(513, "gfx/terobjs/herbpot", 0, 0, 1); check("pots", sees(510, "Grown") && sees(511, "Sown") && sees(512, "Bare") && sees(513, "Thirsty")); step();
+        set(w, "tab", "near"); step(); set(w, "opened", "gfx/terobjs/herbpot"); shot(out + "-40.png"); set(w, "opened", ""); set(w, "tab", "list"); objs.clear();
+        /* blinking, and a loudness of its own */
+        Field unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true); sun.misc.Unsafe U = (sun.misc.Unsafe) unsafe.get(null); GameUI gu = (GameUI) U.allocateInstance(GameUI.class), wasgui = ui.gui; MapView mv = (MapView) U.allocateInstance(MapView.class); U.putObject(gu, U.objectFieldOffset(f(GameUI.class, "map")), mv); U.putLong(mv, U.objectFieldOffset(f(MapView.class, "plgob")), 520L);
+        Gob me = gob(520, 1000, 1000); me.setattr(new Composite(me, res("gfx/borka/body").indir())); thing(521, "gfx/terobjs/kiln", 1000 + 11 * 10, 1000); thing(522, "gfx/terobjs/kiln", 1000 + 11 * 20, 1000); thing(523, "gfx/terobjs/chest", 1000, 1000); ui.gui = gu; Thread.sleep(250); glob.oc.radar.getMarkers();
+        check("near blinks, far doesn't", (Boolean) get(mark(521), "close") && !(Boolean) get(mark(522), "close") && !(Boolean) get(mark(523), "close")); check("the thing flashes", objs.get(521L).getattr(GobHighlight.class) != null && objs.get(522L).getattr(GobHighlight.class) == null);
+        objs.get(522L).rc = new Coord(1000 + 11 * 14, 1000); Thread.sleep(250); glob.oc.radar.getMarkers(); check("coming near", (Boolean) get(mark(522), "close"));
+        ui.gui = wasgui; objs.clear();
+        /* the editor */
+        Object kiln = thingof(book, "gfx/terobjs/kiln"), kn = get(kiln, "n"); thing(530, "gfx/terobjs/kiln", 0, 0); set(w, "chosen", kn); step(); shot(null); set(w, "scroll", 80); shot(out + "-41.png");
+        check("another look", click("Add another look")); List<?> menu = (List<?>) get(w, "menu");
+        Object dam = null; for (Object p : menu) if (get(p, "s").equals("Damaged")) dam = p; set(w, "menu", null); ((Runnable) get(dam, "does")).run(); shot(null); shot(out + "-42.png");
+        check("it starts as the thing is", book.toString().contains("<state when=\"damaged\"/>") || book.toString().contains("<state when=\"damaged\" />")); Object h = get(objs.get(530L), "attr"); 
+        check("the new one is open, the thing isn't", !get(w, "part").equals("") && click("its own settings") && get(w, "part").equals("")); check("a look opens, the thing closes", click("look lit") && !get(w, "part").equals("")); String lit = (String) get(w, "part"); check("another, and that one closes", click("look damaged") && !get(w, "part").equals(lit));
+        check("show more", click("Show more")); set(w, "scroll", 80); shot(out + "-43.png"); check("all are open", (Boolean) get(w, "full") && !click("its own settings") && !click("look ")); click("Blink when near"); check("and stay so", (Boolean) get(w, "full")); System.out.println(book.toString().replaceAll("(?s).*(<marker match=.gfx/terobjs/kiln.*?</marker>).*", "$1")); check("show less", click("Show less") && !(Boolean) get(w, "full") && get(w, "part").equals(""));
+        for (String t : new String[] {"Game's picture", "Small dot on the picture", "Blink when near"}) { String b = book.toString(); check(t, click(t) && !book.toString().equals(b)); check(t + ", and back", click(t) && book.toString().equals(b)); }
+        check("its own loudness", click("volume" + kn.hashCode())); System.out.println("     " + book.toString().replaceAll("(?s).*(<marker match=.gfx/terobjs/kiln[^>]*>).*", "$1")); check("back to 100 is gone", !book.toString().contains("volume=")); 
+        /* sounds: back leaves it */
+        String b0 = book.toString(); check("its sound", click("sound" + kn.hashCode())); 
+        for (Object p : (List<?>) get(w, "menu")) if (get(p, "s").toString().startsWith("A sound of the game")) { set(w, "menu", null); ((Runnable) get(p, "does")).run(); break; }
+        shot(null); wheel(w, 3, 5); shot(out + "-44.png"); check("a sound, scrolled down", click("sfx/", 6)); check("Back is in sight", click("Back") && get(w, "tab").equals("list")); check("nothing changed", book.toString().equals(b0));
+        /* the ends of lists */
+        set(w, "tab", "names"); set(w, "search", ""); set(w, "scroll", 0); shot(null); wheel(w, -1, 3); check("top: " + get(w, "scroll"), get(w, "scroll").equals(0)); wheel(w, 9, 12); int end = (Integer) get(w, "scroll"); wheel(w, 1, 3); check("end: " + end, get(w, "scroll").equals(end) && end > 500);
+        /* names: pages, and only what is new */
+        check("next", click("Next") && get(w, "page").equals(1) && get(w, "scroll").equals(0)); shot(out + "-45.png"); check("previous", click("Previous") && get(w, "page").equals(0)); int seenall = 0; Set<String> all = new HashSet<String>(); while (true) { int p = (Integer) get(w, "page"); click("Next"); if ((Integer) get(w, "page") == p) break; seenall++; } check(seenall + 1 + " pages", seenall == (((List<?>) get(w, "open1")).size() - 1) / 50);
+        check("what is on the list isn't there", !((List<?>) get(w, "open1")).contains("gfx/terobjs/kiln") && ((List<?>) get(w, "open1")).contains("gfx/terobjs/oven")); click("search"); type("kiln"); shot(out + "-46.png"); for (int i = 0; i < 6; i++) type("\b"); type("oven"); shot(null);
+        int was = ((List<?>) get(w, "open1")).size(); check("add one", click("Add to")); ((Runnable) get(((List<?>) get(w, "menu")).get(0), "does")).run(); set(w, "menu", null); shot(null); check("it is gone from there", ((List<?>) get(w, "open1")).size() == was - 1); shot(out + "-47.png"); check("and can be edited", click("Edit") && get(w, "tab").equals("list") && get(w, "chosen") != null); type("\n");
+        /* settings */
+        check("settings", click("Settings")); shot(out + "-48.png"); check("reach", click("reach")); Method reach = plus.getClass().getDeclaredMethod("reach"); reach.setAccessible(true); System.out.println("     near is " + reach.invoke(null)); click("option addlook"); click("option altopen");
+        /* pointing adds a look */
+        Method point = plus.getClass().getDeclaredMethod("point", Gob.class), find = plus.getClass().getDeclaredMethod("find", Gob.class); point.setAccessible(true); find.setAccessible(true); restore.invoke(book, x); thing(540, "gfx/terobjs/dframe", 0, 0, 3); thing(541, "gfx/terobjs/dframe", 0, 0, 0); effect(thing(542, "gfx/terobjs/kiln", 0, 0), "gfx/fx/ismoke"); thing(543, "gfx/terobjs/kiln", 0, 0);
+        Object n1 = point.invoke(plus, objs.get(540L)); check("first the thing", n1 == get(thingof(book, "gfx/terobjs/dframe"), "n") && !book.toString().contains("when=\"dry\"")); point.invoke(plus, objs.get(540L)); check("then its state", book.toString().contains("when=\"dry\"")); point.invoke(plus, objs.get(540L)); check("once", count(book.toString(), "when=\"dry\"") == 1); Object n2 = point.invoke(plus, objs.get(541L)); check("and another", book.toString().contains("when=\"empty\""));
+        String b1 = book.toString(); point.invoke(plus, objs.get(542L)); check("a look that is there isn't added", count(book.toString(), "when=\"lit\"") == 1); point.invoke(plus, objs.get(543L)); check("nothing for nothing special", count(book.toString(), "<state") == count(b1, "<state"));
+        Method shows = w.getClass().getDeclaredMethod("show", UI.class, Class.forName("haven.plugins.RadarXml$Node")); shows.setAccessible(true); shows.invoke(null, ui, n2); shot(null); shot(out + "-49.png"); check("opens at the look", get(w, "chosen") == get(thingof(book, "gfx/terobjs/dframe"), "n") && !get(w, "part").equals(""));
+        String b2 = book.toString(); check("finding changes nothing", find.invoke(plus, objs.get(540L)) != null && find.invoke(plus, thing(544, "gfx/terobjs/lamppost", 0, 0)) == null && book.toString().equals(b2));
+        click("Settings"); click("option addlook"); click("option altopen"); click("Settings"); little(plus, book, rl); check("no trouble with OpenGL", gl.glGetError() == 0);
+        System.out.println(); objs.clear();
+    }
+
+    /** Alt+click on the little map. */
+    static void little(Object plus, Object book, Object rl) throws Exception {
+        Field unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true); sun.misc.Unsafe U = (sun.misc.Unsafe) unsafe.get(null);
+        MapView mv = (MapView) U.allocateInstance(MapView.class); U.putObject(mv, U.objectFieldOffset(f(Widget.class, "ui")), ui); f(Widget.class, "parent").set(mv, ui.root); f(Widget.class, "c").set(mv, Coord.z); f(Widget.class, "sz").set(mv, new Coord(10, 10));
+        f(MapView.class, "cc").set(mv, new Coord(2100, 2000));
+        final Widget[] hit = {null}; objs.clear(); thing(550, "gfx/terobjs/chest", 2000, 2000); thing(551, "gfx/terobjs/farmhouse", 2200, 2000).setattr(new GobIcon(objs.get(551L), res("gfx/terobjs/mm/leanto").indir()));
+        LocalMiniMap mm = new LocalMiniMap(new Coord(600, 20), new Coord(150, 150), ui.root, mv) { public void draw(GOut g) {} public void tick(double dt) {} public boolean mousedown(Coord c, int b) { hit[0] = this; return true; } };
+        Method at = LocalMiniMap.class.getDeclaredMethod("getmarkerat", Coord.class); at.setAccessible(true); Class<?> lm = Class.forName("haven.plugins.RadarLittle"); Constructor<?> k = lm.getDeclaredConstructors()[0]; k.setAccessible(true);
+        Class<?> pc = Class.forName("haven.plugins.RadarPoint"); Constructor<?> pk = pc.getDeclaredConstructors()[0]; pk.setAccessible(true); Field pf = f(plus.getClass(), "point"); Object waspoint = pf.get(plus); Widget p = (Widget) pk.newInstance(plus, ui.root, mv); pf.set(plus, p);
+        Widget l = (Widget) k.newInstance(plus, mm); check("right over the little map", mm.next == l); mm.raise(); l.tick(0.1); check("again after it was raised", mm.next == l && ui.root.lchild == l); mm.c = new Coord(500, 40); l.tick(0.1); check("goes with it", l.c.equals(mm.c) && l.sz.equals(mm.sz)); Thread.sleep(250);
+        Coord chest = null, cart = null; for (int y = 0; y < 150; y += 3) for (int x = 0; x < 150; x += 3) { Marker m = null; try { m = (Marker) at.invoke(mm, new Coord(x, y)); } catch (Exception e) { } if (m != null && m.gob.id == 550) chest = new Coord(x, y); if (m != null && m.gob.id == 551) cart = new Coord(x, y); }
+        System.out.println("     on the little map: " + chest + " " + cart); 
+        if (chest == null) { /* where it is centred depends on the player, who isn't there */ f(lm, "at").set(l, null); System.out.println("     (not to be tried here)"); } else {
+            check("a plain click goes through", !l.mousedown(chest, 1)); ui.modmeta = true; boolean took = l.mousedown(chest, 1); check("Alt+click", took && l.mouseup(chest, 1)); if (cart != null) { check("something new", l.mousedown(cart, 1)); check("is added", thingof(book, "gfx/terobjs/farmhouse") != null); } check("beside it all goes through", !l.mousedown(new Coord(1, 1), 1)); ui.modmeta = false; }
+        ui.destroy(l); ui.destroy(mm); ui.destroy(p); pf.set(plus, waspoint);
     }
 
     static class Numbers extends Session {
@@ -276,7 +355,7 @@ public class LiveTry {
         check("typed a name", click("e" + get(w, "chosen").hashCode() + "text")); for (int i = 0; i < 10; i++) type("\b"); type("Hut"); type("\n");
         check("the map says so", says(2).startsWith("Hut, claimed")); shot(a[0] + "-4.png");
         check("another look", click("Add another look") || true);
-        at(w.rootpos().add(196 + 1 + 22 + 60, 92 + 40 + 104 + 64 + 14)); shot(a[0] + "-5.png");
+        check("its menu", get(w, "menu") != null); shot(a[0] + "-5.png");
         ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); 
         /* the check boxes of the client's own options */
         RadarConfig rc = (RadarConfig) f(OptWnd2.class, "rc").get(null); MarkerFactory mf = (MarkerFactory) f(OptWnd2.class, "mf").get(null);

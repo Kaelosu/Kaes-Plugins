@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Puts the live radar in the client's place, keeps radar.xml, and writes down what states there are. */
 final class RadarPlus extends Widget {
-    static final String VERSION = "1.4.1";
+    static final String VERSION = "1.5";
     private static final long MOST = 4000000;
 
     RadarBook book;
@@ -110,6 +110,11 @@ final class RadarPlus extends Widget {
                     point = new RadarPoint(this, ui.gui, ui.gui.map);
                 }
                 point.settle();
+                if (ui.gui.mmap != null && (little == null || !little.fits(ui.gui.mmap))) {
+                    if (little != null && little.parent != null)
+                        ui.destroy(little);
+                    little = new RadarLittle(this, ui.gui.mmap);
+                }
             }
             /* sounds are for when the map isn't on the screen too */
             live.getMarkers();
@@ -159,12 +164,15 @@ final class RadarPlus extends Widget {
             keep();
         if (point != null && point.parent != null)
             ui.destroy(point);
+        if (little != null && little.parent != null)
+            ui.destroy(little);
         super.destroy();
     }
 
     /* ---- pointing at things ---- */
 
-    private RadarPoint point;
+    RadarPoint point;
+    private RadarLittle little;
     static final String FINDS = "My finds";
 
     /** True if the next click is for the radar. */
@@ -206,6 +214,22 @@ final class RadarPlus extends Widget {
             RadarNote.say(this, name + " is on the radar now, in " + into() + ".", n, was);
             return n;
         }
+        RadarFacts x = Seen.look(g, res, me());
+        String now = x.lasting();
+        if (setting("addlook", "off").equals("on") && !now.equals("bare") && !x.me) {
+            boolean known = false;
+            for (RadarBook.State s : e.states)
+                known |= s.when().equals(now);
+            if (!known) {
+                RadarXml.Node n = book.add(e, now, null, null);
+                if (!book.of(n).show())
+                    book.show(book.of(n), true);
+                changed(true);
+                log("LOOK\t" + res + " when " + now);
+                RadarNote.say(this, e.title() + " has a look of its own now when it is " + RadarFacts.say(now, res) + ".", n, was);
+                return n;
+            }
+        }
         if (shown(g)) {
             RadarNote.say(this, e.title() + " is already on the radar, in " + e.g.name() + ".", e.n, null);
             return e.n;
@@ -213,7 +237,6 @@ final class RadarPlus extends Widget {
         if (!e.show())
             book.show(e, true);
         e = book.of(e.n);
-        RadarFacts x = Seen.look(g, res, me());
         for (RadarBook.State s : e.states)
             if (x.in(s.when())) {
                 if (!s.show())
@@ -225,6 +248,22 @@ final class RadarPlus extends Widget {
         RadarNote.say(this, e.title() + " was on your list but hidden. It shows now.", e.n, was);
         return e.n;
     }
+
+    /** Only finds it on the list, and changes nothing. */
+    RadarXml.Node find(Gob g) {
+        String res = g == null || g.id < 0 ? null : Seen.name(g);
+        RadarBook.Entry e = res == null ? null : book.own(res);
+        if (res != null && e == null)
+            RadarNote.say(this, RadarWindow.pretty(res) + " isn't on your list.", null, null);
+        return e == null ? null : e.n;
+    }
+
+    /** What Alt+click does: put it on the list, open its settings, or both. */
+    static boolean adds() { return !setting("alt", "on").equals("off"); }
+    static boolean opens() { return setting("altopen", "off").equals("on"); }
+
+    /** How many tiles away is near. */
+    static int reach() { return Math.max(3, Math.min(60, RadarBook.number(setting("reach", null), 15))); }
 
     void back(String s) {
         book.restore(s);

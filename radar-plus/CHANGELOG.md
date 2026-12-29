@@ -1,5 +1,19 @@
 # Changes in Radar Plus
 
+## 1.5
+- Fixed: mannequins were taken for NPCs or players, so their switch did nothing and changing clothes with one set off the player alert. A mannequin is a thing of its own now; a look you had for them is carried over.
+- Fixed: lists stop dead at the top and the end.
+- The editor has a new order, and a look has the same settings as the thing itself. Only the part you work on is open; "Show more" opens all of them.
+- A new look starts as a copy of the thing itself.
+- Each sound has its own volume.
+- Things can blink while you are near them. How near is in the settings.
+- Choosing a game sound: "Done" and "Back" stay in place, and "Back" leaves the sound as it was.
+- "Add by name" has pages and leaves out what is on your list already.
+- Plant pots: with a plant, with soil, watered or empty. Players: knocked out or dead.
+- Alt+click works on the minimap, and can open the settings of what you click, with or without adding it.
+- A switch so that pointing at something on your list adds a look for the state it is in.
+- The small dot on pictures is off unless you turn it on.
+
 ## 1.4.1
 - An alert with an animal's sound still rings when the Quality of Life plugin mutes that animal.
 
