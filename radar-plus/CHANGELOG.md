@@ -1,5 +1,8 @@
 # Changes in Radar Plus
 
+## 1.5.2
+- Fixed: the game could freeze for good, rarely, when the names of people on your kin list came in while the radar looked around.
+
 ## 1.5.1
 - Takes a quarter of the time it did to look at what is around you. Nothing looks or works differently.
 

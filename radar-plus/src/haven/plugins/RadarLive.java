@@ -136,14 +136,15 @@ final class RadarLive extends Radar {
     private final Glob glob;
     private final Boxes boxes;
     private boolean telling;
-    private Map<Long, Mark> marks = new HashMap<Long, Mark>();
+    /** Never changed, only replaced: the client asks for one of them from the thread that reads what the server sends. */
+    private volatile Map<Long, Mark> marks = new HashMap<Long, Mark>();
     private Marker[] now = new Marker[0];
     private final Set<Long> gone = new HashSet<Long>();
     private final Map<String, Object> found = new HashMap<String, Object>();
     private final Map<Object, Style> styles = new HashMap<Object, Style>();
     private static final Object OTHER = new Object();
-    private int turn = -1;
-    private long last;
+    private volatile int turn = -1;
+    private volatile long last;
     /** For the log. */
     double cost;
 
@@ -193,20 +194,35 @@ final class RadarLive extends Radar {
     public void refresh(RadarConfig c) { plus.reread(); }
 
     public Marker getMarker(Long id) {
-        synchronized (this) {
-            return marks.get(id);
-        }
+        return marks.get(id);
     }
 
     public Marker get(Gob g) { return getMarker(g.id); }
 
-    public synchronized Marker[] getMarkers() {
+    /**
+     * The list of objects is asked for before this one's own lock is taken, never while it is held: the thread that reads what the server sends
+     * holds the objects' lock and wants to know of a marker, and the two waited for each other for good.
+     */
+    public Marker[] getMarkers() {
+        List<Gob> all = null;
+        if (due())
+            synchronized (glob.oc) {
+                all = new ArrayList<Gob>(glob.oc.getGobs());
+            }
+        return markers(all);
+    }
+
+    private boolean due() {
         long t = System.currentTimeMillis();
-        if (t - last >= EVERY || t < last || turn != plus.book.turn) {
-            last = t;
+        return t - last >= EVERY || t < last || turn != plus.book.turn;
+    }
+
+    private synchronized Marker[] markers(List<Gob> all) {
+        if (all != null && due()) {
+            last = System.currentTimeMillis();
             long n = System.nanoTime();
             try {
-                look();
+                look(all);
             } catch (RuntimeException e) {
                 plus.once("ERROR\tlooking around: " + e + " " + Arrays.toString(Arrays.copyOf(e.getStackTrace(), Math.min(4, e.getStackTrace().length))));
             }
@@ -219,7 +235,9 @@ final class RadarLive extends Radar {
                         if (!gone.contains(m.gob.id))
                             l.add(m);
                     now = l.toArray(new Marker[0]);
-                    marks.keySet().removeAll(gone);
+                    Map<Long, Mark> m = new HashMap<Long, Mark>(marks);
+                    m.keySet().removeAll(gone);
+                    marks = m;
                     gone.clear();
                 }
             }
@@ -237,16 +255,12 @@ final class RadarLive extends Radar {
 
     private static final Object NONE = new Object();
 
-    private void look() {
+    private void look(List<Gob> all) {
         RadarBook book = plus.book;
         if (turn != book.turn) {
             turn = book.turn;
             found.clear();
             styles.clear();
-        }
-        List<Gob> all = new ArrayList<Gob>();
-        synchronized (glob.oc) {
-            all.addAll(glob.oc.getGobs());
         }
         synchronized (gone) {
             gone.clear();
@@ -263,7 +277,10 @@ final class RadarLive extends Radar {
         quiet = here == 0 || n - here < SETTLE;
         if (was0 && !quiet && RadarPlus.setting("atlogin", "off").equals("on"))
             heard.clear();
-        Gob self = me < 0 ? null : glob.oc.getgob(me);
+        Gob self = null;
+        for (Gob g : all)
+            if (g.id == me && me >= 0)
+                self = g;
         double reach = 11.0 * RadarPlus.reach();
         for (Gob g : all) {
             String res = Seen.name(g);

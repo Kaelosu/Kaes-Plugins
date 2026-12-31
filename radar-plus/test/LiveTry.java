@@ -281,6 +281,16 @@ public class LiveTry {
     static void type(String s) { for (char c : s.toCharArray()) { java.awt.event.KeyEvent e = new java.awt.event.KeyEvent(new java.awt.Panel(), 400, 0, 0, 0, c); ui.type(e); } }
 
     @SuppressWarnings("unchecked")
+    /** The thread that reads what the server sends asks for a marker while it holds the objects' lock. */
+    static void locks() throws Exception {
+        final long until = System.currentTimeMillis() + 3000; final int[] n = new int[2];
+        Thread reads = new Thread("reads") { public void run() { while (System.currentTimeMillis() < until) synchronized (glob.oc) { glob.oc.radar.getMarker(1000L + n[0]++ % 1500); } } };
+        Thread draws = new Thread("draws") { public void run() { while (System.currentTimeMillis() < until) { try { Field l = f(glob.oc.radar.getClass(), "last"); l.set(glob.oc.radar, 0L); } catch (Exception e) { throw new RuntimeException(e); } glob.oc.radar.getMarkers(); n[1]++; } } };
+        reads.setDaemon(true); draws.setDaemon(true); reads.start(); draws.start(); reads.join(8000); draws.join(2000);
+        check("two threads never wait for each other", !reads.isAlive() && !draws.isAlive() && n[1] > 5);
+        System.out.println("     " + n[0] + " asked, " + n[1] + " looked");
+    }
+
     public static void main(String[] a) throws Exception {
         GLProfile prof = GLProfile.getDefault(); GLCapabilities caps = new GLCapabilities(prof); caps.setDoubleBuffered(false); caps.setOnscreen(false);
         GLAutoDrawable d = GLDrawableFactory.getFactory(prof).createOffscreenAutoDrawable(null, caps, null, sz.x, sz.y, null);
@@ -376,8 +386,9 @@ public class LiveTry {
         check("kept in the file", x.contains("text=\"Hut\""));
         new RadarConfig();
         long t0 = System.nanoTime(); for (int i = 0; i < 1500; i++) thing(1000 + i, i % 3 == 0 ? "gfx/terobjs/leanto" : i % 3 == 1 ? "gfx/terobjs/chest" : "gfx/terobjs/oresmelter", i * 11, 100, 1);
-        Method look = glob.oc.radar.getClass().getDeclaredMethod("look"); look.setAccessible(true); for (int i = 0; i < 300; i++) look.invoke(glob.oc.radar);
-        t0 = System.nanoTime(); for (int i = 0; i < 100; i++) look.invoke(glob.oc.radar); System.out.println("     a look at 1500 things: " + (System.nanoTime() - t0) / 100000 / 1000.0 + " ms, five times a second");
+        Method look = glob.oc.radar.getClass().getDeclaredMethod("look", java.util.List.class); look.setAccessible(true); java.util.List<Gob> every = new java.util.ArrayList<Gob>(glob.oc.getGobs()); for (int i = 0; i < 300; i++) look.invoke(glob.oc.radar, every);
+        t0 = System.nanoTime(); for (int i = 0; i < 100; i++) look.invoke(glob.oc.radar, every); System.out.println("     a look at 1500 things: " + (System.nanoTime() - t0) / 100000 / 1000.0 + " ms, five times a second");
+        locks();
         styles(a[0]);
         ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); ui.type(new java.awt.event.KeyEvent(new java.awt.Panel(), 401, 0, 0, 27, (char) 27)); step(); check("Esc closes", win() == null);
         System.out.println(bad == 0 ? "ALL GOOD" : bad + " FAILED"); System.exit(0);
