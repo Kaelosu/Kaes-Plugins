@@ -1,5 +1,8 @@
 # Changes in Radar Plus
 
+## 1.5.1
+- Takes a quarter of the time it did to look at what is around you. Nothing looks or works differently.
+
 ## 1.5
 - Fixed: mannequins were taken for NPCs or players, so their switch did nothing and changing clothes with one set off the player alert. A mannequin is a thing of its own now; a look you had for them is carried over.
 - Fixed: lists stop dead at the top and the end.

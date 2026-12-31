@@ -9,6 +9,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -115,14 +117,23 @@ final class RadarBook {
         }
     }
 
+    static boolean same(Object a, Object b) { return a == null ? b == null : a.equals(b); }
+
+    private static final Map<String, Color> colors = new ConcurrentHashMap<String, Color>();
+
     static Color color(String s) {
         if (s == null || s.isEmpty())
             return null;
-        try {
-            return Color.decode(s.matches("[0-9a-fA-F]{6}") ? "#" + s : s);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        Color c = colors.get(s);
+        if (c == null)
+            try {
+                c = Color.decode(s.matches("[0-9a-fA-F]{6}") ? "#" + s : s);
+                if (colors.size() > 2000)
+                    colors.clear();
+                colors.put(s, c);
+            } catch (NumberFormatException e) {
+            }
+        return c;
     }
 
     static String hex(Color c) { return String.format("#%06x", c.getRGB() & 0xffffff); }

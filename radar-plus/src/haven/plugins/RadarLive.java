@@ -26,19 +26,23 @@ final class RadarLive extends Radar {
 
     /** A thing on the map, as it is now. */
     static final class Mark extends Marker {
-        final String label, looks;
+        final String label;
+        /** What it was made from. */
+        private boolean show, icon;
+        private int order;
+        private Color color;
+        private String shape;
         /** A state that has a colour of its own shows it on the game's picture too. */
         final Color badge;
         final Style style;
         /** You are close to it, and it is one that blinks then. */
         boolean close;
 
-        Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, Style style, String looks) {
+        Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, Style style) {
             super(res, g, t);
             this.label = label;
             this.badge = badge;
             this.style = style;
-            this.looks = looks;
         }
 
         public String getTooltip() { return label; }
@@ -111,7 +115,9 @@ final class RadarLive extends Radar {
         /** As the client draws it. */
         boolean plain() { return times == 1 && border == null && frame.equals("outline"); }
 
-        public String toString() { return times + "," + (border == null ? "" : border.getRGB()) + "," + frame + "," + icon + "," + shape; }
+        boolean like(Style s) {
+            return s == this || s != null && s.times == times && RadarBook.same(border, s.border) && frame.equals(s.frame) && RadarBook.same(icon, s.icon) && RadarBook.same(shape, s.shape);
+        }
     }
 
     /** The check boxes of the client's own options work on this list then, and are kept. */
@@ -392,10 +398,16 @@ final class RadarLive extends Radar {
 
     private static boolean blink() { return Config.blink; }
 
+    /** The same one again, unless something about it is different now. This is asked for everything around, five times a second. */
     private static Mark mark(Mark was, String res, Gob g, boolean show, Color c, String shape, int order, boolean icon, String text, Color badge, Style style) {
-        String looks = show + "/" + c.getRGB() + "/" + shape + "/" + order + "/" + icon + "/" + text + "/" + (badge == null ? 0 : badge.getRGB()) + "/" + style;
-        if (was != null && was.gob == g && was.looks.equals(looks))
+        if (was != null && was.gob == g && was.show == show && was.icon == icon && was.order == order && was.color.equals(c) && was.shape.equals(shape) && RadarBook.same(was.label, text) && RadarBook.same(was.badge, badge) && was.style.like(style))
             return was;
-        return new Mark(res, g, new MarkerTemplate(c, show, text, true, Marker.Shape.get(shape), order, icon), text, badge, style, looks);
+        Mark m = new Mark(res, g, new MarkerTemplate(c, show, text, true, Marker.Shape.get(shape), order, icon), text, badge, style);
+        m.show = show;
+        m.icon = icon;
+        m.order = order;
+        m.color = c;
+        m.shape = shape;
+        return m;
     }
 }
