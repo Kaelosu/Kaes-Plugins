@@ -1,5 +1,8 @@
 # Changes in Radar Plus
 
+## 1.6
+- Stumps and old logs have a state "Searched", for those that Stump Sort (in the Toolkit, 1.3 or later) has put an X on. With it they can have a color of their own on the map, or none. Nothing changes until you add that look.
+
 ## 1.5.2
 - Fixed: the game could freeze for good, rarely, when the names of people on your kin list came in while the radar looked around.
 

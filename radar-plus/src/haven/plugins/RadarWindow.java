@@ -1476,7 +1476,7 @@ final class RadarWindow extends Widget {
         boolean person = e.fits("gfx/borka/body"), lean = e.match.contains("leanto");
         RadarFacts.Kind kind = RadarFacts.kind(e.match);
         String[] usual = person ? new String[] {"player", "stranger", "kin", "villager", "npc", "dead", "moving", "still"}
-            : lean ? new String[] {"claimed", "unclaimed", "damaged"} : RadarFacts.orchard(e.match) ? new String[] {"fruit", "!fruit", "blossom"} : usual(kind);
+            : lean ? new String[] {"claimed", "unclaimed", "damaged"} : RadarFacts.orchard(e.match) ? new String[] {"fruit", "!fruit", "blossom"} : RadarFacts.searchable(e.match) ? new String[] {"searched", "!searched"} : usual(kind);
         if (usual == null)
             usual = new String[] {"lit", "unlit", "damaged", "extras", "bare"};
         for (String s : usual)

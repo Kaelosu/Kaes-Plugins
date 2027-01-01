@@ -18,6 +18,8 @@ final class RadarFacts {
     int health = 4;
     /** A gate, a chest: something that stands open or not. */
     boolean hinged, open;
+    /** A stump or an old log that Stump Sort has marked as looked into. */
+    boolean searched;
     /** How many parts its model has that aren't always there. */
     int most;
     /** What grows on a field (null: nothing; "": not known yet), how far it is, and how far it can get. */
@@ -46,6 +48,9 @@ final class RadarFacts {
 
     /** A tree that bears fruit; its model has leaves (part 0), blossom (1) and fruit (2). */
     static boolean orchard(String res) { return ORCHARD.matcher(res).find(); }
+
+    /** What Stump Sort marks. */
+    static boolean searchable(String res) { return res.contains("oldstump") || res.contains("oldtreelog"); }
 
     /* ---- what the parts of a model mean ---- */
 
@@ -137,6 +142,7 @@ final class RadarFacts {
         if (k.equals("blossom")) return orchard(name) && parts.contains(1);
         if (k.equals("lit")) return lit();
         if (k.equals("unlit")) return !lit();
+        if (k.equals("searched")) return searched;
         if (k.equals("me")) return me;
         if (k.equals("mannequin")) return mannequin();
         if (k.equals("player")) return person && !me && (icon || kin) && !mannequin();
@@ -208,6 +214,8 @@ final class RadarFacts {
             add(b, me ? "me" : mannequin() ? "mannequin" : kin ? "kin" : icon ? "stranger" : "npc");
         if (lit())
             add(b, "lit");
+        if (searched)
+            add(b, "searched");
         if (orchard(name)) {
             add(b, parts.contains(2) ? "fruit" : "!fruit");
             if (parts.contains(1))

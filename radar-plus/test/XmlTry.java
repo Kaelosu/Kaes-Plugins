@@ -79,6 +79,7 @@ public class XmlTry {
         RadarFacts q = new RadarFacts(); q.name = "gfx/terobjs/leanto";
         check("bare lean-to", q.in("unclaimed") && !q.in("claimed") && q.when().equals("bare")); q.parts.add(0); q.parts.add(2);
         check("claimed", q.in("claimed") && q.in("claimed,!lit") && q.in("part:2") && !q.in("part:1") && !q.in("!claimed"));
+        q = new RadarFacts(); q.name = "gfx/terobjs/oldtreelog"; q.health = 4; check("a log", q.in("!searched") && !q.in("searched") && q.when().equals("bare")); q.searched = true; check("searched: " + q.when() + ", " + RadarFacts.say("searched", q.name) + ", " + RadarFacts.say("!searched", q.name), q.in("searched") && q.when().equals("searched"));
         q = new RadarFacts(); q.name = "gfx/terobjs/oresmelter"; check("cold", q.in("unlit") && !q.in("lit")); q.effects.add("gfx/fx/ismoke"); check("lit", q.in("lit") && q.when().equals("lit") && q.in("effect:smoke"));
         q = new RadarFacts(); q.name = "gfx/borka/body"; q.person = true; check("npc", q.in("npc") && !q.in("player")); q.icon = true; check("a stranger", q.in("player") && q.in("stranger") && !q.in("npc")); q.kin = true; check("kin", q.in("player") && !q.in("stranger")); q.me = true; check("me", !q.in("player") && !q.in("npc"));
         q = new RadarFacts(); q.person = true; q.wears.add("gfx/borka/mannequin"); check("mannequin", q.in("mannequin") && !q.in("npc") && !q.in("rubbish") && !q.in("") && q.in("!rubbish"));

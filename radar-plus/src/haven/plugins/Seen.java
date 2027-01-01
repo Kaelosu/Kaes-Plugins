@@ -198,9 +198,13 @@ final class Seen {
             crop(g, x);
         for (int again = 0; again < 3; again++)
             try {
-                for (Gob.Overlay o : new ArrayList<Gob.Overlay>(g.ols))
+                for (Gob.Overlay o : new ArrayList<Gob.Overlay>(g.ols)) {
+                    /* the X that Stump Sort (in the Toolkit) puts on stumps and logs you have looked into */
+                    if (o != null && o.spr != null && o.spr.getClass().getName().endsWith("StumpMarks$X"))
+                        x.searched = true;
                     if (o != null)
                         add(x.effects, name(o.res));
+                }
                 break;
             } catch (java.util.ConcurrentModificationException e) {
                 /* the game is just at it */
