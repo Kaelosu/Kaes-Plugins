@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Puts the live radar in the client's place, keeps radar.xml, and writes down what states there are. */
 final class RadarPlus extends Widget {
-    static final String VERSION = "1.6";
+    static final String VERSION = "1.7";
     private static final long MOST = 4000000;
 
     RadarBook book;

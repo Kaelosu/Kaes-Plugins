@@ -35,8 +35,8 @@ final class RadarLive extends Radar {
         /** A state that has a colour of its own shows it on the game's picture too. */
         final Color badge;
         final Style style;
-        /** You are close to it, and it is one that blinks then. */
-        boolean close;
+        /** You are close to it, and it is one that blinks then: all of it, or what is around it. */
+        boolean close, whole, edge;
 
         Mark(String res, Gob g, MarkerTemplate t, String label, Color badge, Style style) {
             super(res, g, t);
@@ -47,29 +47,40 @@ final class RadarLive extends Radar {
 
         public String getTooltip() { return label; }
 
+        /** All of it comes and goes: also when only its border should, but it has none. */
+        private boolean blinks() {
+            boolean pic = template.showicon && (style.icon != null || Config.radar_icons && gob.getattr(GobIcon.class) != null);
+            return whole || edge && style.border == null && !(pic && !style.frame.equals("outline"));
+        }
+
         /** The client's own calls, for people it finds on the kin list; that is looked at here. */
         public void override(String name, Color c) {}
 
         public void draw(GOut g, Coord c, double scale) {
-            if (close && System.currentTimeMillis() % 700 > 450)
+            boolean dark = close && System.currentTimeMillis() % 600 < 300;
+            if (dark && blinks())
                 return;
             Coord3f p = gob.getc();
             if (p == null)
                 return;
             Coord at = new Coord((int) p.x, (int) p.y).div(MCache.tilesz).add(c);
             Style s = style;
+            Color border = dark ? RadarPics.PLATE : s.border;
+            /* larger while it is there, or it goes unseen among the others */
+            double times = close && blinks() ? s.times * 1.3 : s.times;
+            boolean plain = s.plain() && times == 1;
             /* a picture that was chosen is there whatever the client's own option for icons says */
             if (template.showicon && (Config.radar_icons || s.icon != null))
                 try {
                     Tex tex = null;
                     if (s.icon != null)
-                        tex = RadarPics.picture(s.icon, s.border, s.frame, s.times);
+                        tex = RadarPics.picture(s.icon, dark && s.frame.equals("outline") ? null : border, s.frame, times);
                     if (tex == null && s.icon != null)
                         RadarPics.missing(s.icon);
                     if (tex == null && Config.radar_icons) {
                         GobIcon icon = gob.getattr(GobIcon.class);
-                        String own = icon == null || s.plain() ? null : RadarPics.of(gob);
-                        tex = icon == null ? null : own == null ? icon.tex() : RadarPics.picture(own, s.border, s.frame, s.times);
+                        String own = icon == null || plain ? null : RadarPics.of(gob);
+                        tex = icon == null ? null : own == null ? icon.tex() : RadarPics.picture(own, dark && s.frame.equals("outline") ? null : border, s.frame, times);
                     }
                     if (tex != null) {
                         g.image(tex, at.sub(tex.sz().div(2)));
@@ -82,8 +93,8 @@ final class RadarLive extends Radar {
                     }
                 } catch (Loading l) {
                 }
-            if (!s.plain()) {
-                Tex tex = RadarPics.shape(s.shape, template.color, s.border, s.times);
+            if (!plain) {
+                Tex tex = RadarPics.shape(s.shape, template.color, dark ? null : s.border, times);
                 g.image(tex, at.sub(tex.sz().div(2)));
                 return;
             }
@@ -331,11 +342,14 @@ final class RadarLive extends Radar {
                 Color badge = "true".equals(RadarBook.of(s, e, "dot")) ? c : null;
                 String shape = s == null ? e.shape() : s.shape();
                 m = mark(was, res, g, s == null ? e.show() : s.show(), c, shape, g.id == me ? -100 : RadarBook.number(RadarBook.of(s, e, "order"), 0), s == null ? e.icon() : s.icon(), t, badge, style(s, e, shape));
-                boolean close = self != null && g.id != me && m.template.visible && "true".equals(RadarBook.of(s, e, "blink")) && Math.hypot(g.rc.x - self.rc.x, g.rc.y - self.rc.y) <= reach;
+                boolean whole = "true".equals(RadarBook.of(s, e, "blink")), edge = "true".equals(RadarBook.of(s, e, "blinkborder"));
+                boolean close = self != null && g.id != me && m.template.visible && (whole || edge) && Math.hypot(g.rc.x - self.rc.x, g.rc.y - self.rc.y) <= reach;
                 /* the thing itself flashes once, too */
                 if (close && (was == null || !was.close))
                     g.setattr(new GobHighlight(g));
                 m.close = close;
+                m.whole = whole;
+                m.edge = edge;
                 if (g.id != me)
                     hear(g.id, m, ear, so, e, n, person);
             }
@@ -347,6 +361,16 @@ final class RadarLive extends Radar {
         }
         Marker[] a = show.toArray(new Marker[0]);
         Arrays.sort(a);
+        /* what blinks is on top, or the others hide that it does */
+        int k0 = 0;
+        List<Marker> top = new ArrayList<Marker>();
+        for (Marker m : a)
+            if (((Mark) m).close)
+                top.add(m);
+            else
+                a[k0++] = m;
+        for (Marker m : top)
+            a[k0++] = m;
         marks = next;
         now = a;
         if (heard.size() > 5000)

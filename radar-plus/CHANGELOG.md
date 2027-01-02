@@ -1,5 +1,12 @@
 # Changes in Radar Plus
 
+## 1.7
+- Blinking is easy to see now: the icon is larger while it is there, goes away for as long, and is on top of the others.
+- "Blink border": only the border blinks, not the icon. Where there is no border, the whole icon does.
+- A group takes up one line. The button with three dots opens all there is to set for it, the same as for a thing: border, size, picture, dot, sound and its volume, blinking and layer. What is in the group follows it unless it has a setting of its own. "Remove this group" is down there, too.
+- "Show more" is a button with three dots again.
+- The shape of the border comes first in its line, then its color and the size.
+
 ## 1.6
 - Stumps and old logs have a state "Searched", for those that Stump Sort (in the Toolkit, 1.3 or later) has put an X on. With it they can have a color of their own on the map, or none. Nothing changes until you add that look.
 

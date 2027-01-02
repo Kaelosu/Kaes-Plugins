@@ -33,6 +33,9 @@ final class RadarPics {
     /** What goes around a picture: its own outline, or a plate behind it. */
     static final String[] FRAMES = {"outline", "circle", "square", "diamond"};
 
+    /** What is behind a picture that has a shape around it. */
+    static final Color PLATE = new Color(0x1a2027);
+
     static double times(String size) {
         for (int i = 0; i < SIZES.length; i++)
             if (SIZES[i].equals(size))
@@ -174,7 +177,7 @@ final class RadarPics {
         int x = more + (side - sz.x) / 2, y = more + (side - sz.y) / 2;
         double mid = more + side / 2.0;
         if (plate)
-            shape(g, frame, new Color(0x1a2027), RadarBook.or(border, Color.WHITE), mid, mid, side * (frame.equals("diamond") ? 1.7 : frame.equals("circle") ? 1.3 : 1.08), wide);
+            shape(g, frame, PLATE, RadarBook.or(border, Color.WHITE), mid, mid, side * (frame.equals("diamond") ? 1.7 : frame.equals("circle") ? 1.3 : 1.08), wide);
         else if (border != null) {
             halo(b, pic, x, y, wide + 0.8, Color.BLACK);
             halo(b, pic, x, y, wide, border);

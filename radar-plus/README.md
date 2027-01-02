@@ -1,6 +1,6 @@
 # Radar Plus
 
-A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.6 ([changes](CHANGELOG.md)).
+A better minimap radar for Custom Salem. **[Download radarplus.jar](https://github.com/Kaelosu/Kaes-Plugins/raw/main/downloads/radarplus.jar)**, version 1.7 ([changes](CHANGELOG.md)).
 
 ![Editing a lean-to in the Radar window](pictures/edit.png)
 
@@ -11,7 +11,7 @@ A better minimap radar for Custom Salem. **[Download radarplus.jar](https://gith
 - **Edit your radar in the game.** Search the list, turn things or whole groups on and off, and change names, colors and shapes. No more editing `radar.xml` by hand.
 - **Different looks for each state.** Each state can have its own name, color, shape, picture and sound, or be hidden. A new one starts as a copy of the thing itself.
 - **Make it yours.** Every group, thing and look can have its own size, border color and sound. Use any of the game's pictures as an icon, with a border around it or in a circle, square or diamond, with or without the small colored dot.
-- **Sounds.** Give something a sound and it rings when one comes into view, or when it changes, such as a smelter going out. Use one of the plugin's own or about 200 of the game's, set how loud each one is, and give each color of your kin list a sound or none. Things can also blink while you are near them.
+- **Sounds.** Give something a sound and it rings when one comes into view, or when it changes, such as a smelter going out. Use one of the plugin's own or about 200 of the game's, set how loud each one is, and give each color of your kin list a sound or none. Things, or only their borders, can also blink while you are near them.
 - **Add things three ways.** Alt+click an object in the world or on the minimap, use "Point at something" and click it (Shift+click for several), or pick from what is near you or by name.
 - **Keeps your list.** Your `radar.xml` is used as it is. A backup is saved the first time.
 
